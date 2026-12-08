@@ -19,7 +19,7 @@ jobs:
           echo "::error::Run this workflow from a release tag: Run workflow > Use workflow from > Tags > vX.Y.Z. It was started from $GITHUB_REF. The tag must be newer than this workflow (added after v0.1.0)."
           exit 1
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
