@@ -216,7 +216,7 @@ jobs:
 { "alerts": { "maxGrowthPct": 15, "maxNewDeps": 3 } }
 ```
 
-**Turn one alert off.** The alert ids are `growth-spike`, `above-baseline`, `tests-outpace-source`, `concentrated-growth` and `deps-jump`:
+**Turn one alert off.** The alert ids are `growth-spike`, `above-baseline`, `tests-outpace-source`, `concentrated-growth`, `deps-jump` and `unusual-growth`:
 
 ```json
 { "alerts": { "disable": ["tests-outpace-source"] } }
@@ -226,6 +226,12 @@ jobs:
 
 ```json
 { "compareTo": "last-release" }
+```
+
+**Mark fewer unusual points.** By default a point that grew (or shrank) more than 3 times the repo's usual pace gets a ▲ or ▼ on the chart and a line in `check`. Raise the factor to mark only the outliers, or set 0 to turn it off:
+
+```json
+{ "alerts": { "unusualFactor": 5 } }
 ```
 
 **Don't count some paths.** This uses gitignore-style globs:

@@ -202,14 +202,15 @@ Put a `.codegrowth.json` in the repo root. Every key is optional:
     "concentrationPct": 60,
     "minLines": 200,
     "minPct": 5,
-    "maxNewDeps": 5
+    "maxNewDeps": 5,
+    "unusualFactor": 3
   },
   "session": { "enabled": true, "maxLines": 500, "maxPct": 0 },
   "ai": { "track": false, "days": 7 }
 }
 ```
 
-`compareTo` set to `"last-release"` makes the README headline, the chart, `check` and the PR comment report growth since the newest release tag, for example "+1.2k lines (+8%) since v1.4.0", instead of since the first point. Version-looking tags count as releases (a moving tag like `stable` is skipped). The Action needs `fetch-depth: 0` so the tags are there. `readme.sparkline` turns the chart on or off. `readme.chart` picks its style: `"line"` (the default) draws one line per category, and `"area"` stacks source, tests and docs + config so the top edge is the total and each band shows the mix. `codegrowth readme --chart area` does the same for one run. `readme.offer` set to false stops the snapshot skill from offering the chart and the CLI from printing its tip (`codegrowth readme --decline` sets it for you). `session.maxPct` also warns when a session grows the code by more than that percentage of the codebase, if that is lower than `maxLines`. For example, 2 means 2%. It is off at 0. To turn off one alert, list its id in `alerts.disable`, for example `"disable": ["tests-outpace-source"]`. The ids are `growth-spike`, `above-baseline`, `tests-outpace-source`, `concentrated-growth` and `deps-jump`, and `check --json` prints them.
+`compareTo` set to `"last-release"` makes the README headline, the chart, `check` and the PR comment report growth since the newest release tag, for example "+1.2k lines (+8%) since v1.4.0", instead of since the first point. Version-looking tags count as releases (a moving tag like `stable` is skipped). The Action needs `fetch-depth: 0` so the tags are there. `readme.sparkline` turns the chart on or off. `readme.chart` picks its style: `"line"` (the default) draws one line per category, and `"area"` stacks source, tests and docs + config so the top edge is the total and each band shows the mix. `codegrowth readme --chart area` does the same for one run. `readme.offer` set to false stops the snapshot skill from offering the chart and the CLI from printing its tip (`codegrowth readme --decline` sets it for you). `session.maxPct` also warns when a session grows the code by more than that percentage of the codebase, if that is lower than `maxLines`. For example, 2 means 2%. It is off at 0. `ai.track` set to true makes the session hooks record how many lines each Claude Code session adds, so `codegrowth ai` and `snapshot` can say how much of the last `ai.days` days of growth came from sessions. It works with session warnings off too. See [Growth from Claude Code sessions](#growth-from-claude-code-sessions). To turn off one alert, list its id in `alerts.disable`, for example `"disable": ["tests-outpace-source"]`. The ids are `growth-spike`, `above-baseline`, `tests-outpace-source`, `concentrated-growth`, `deps-jump` and `unusual-growth`, and `check --json` prints them. `alerts.unusualFactor` marks any point whose growth or drop is more than that many times the repo's median pace (and at least `minLines`) with ▲ or ▼ on the chart and in `check`, with a one-line reason; 0 turns it off.
 
 ## GitHub Action
 

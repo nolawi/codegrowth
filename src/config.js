@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 export const CONFIG_FILE = '.codegrowth.json';
 
-export const ALERT_IDS = ['growth-spike', 'above-baseline', 'tests-outpace-source', 'concentrated-growth', 'deps-jump'];
+export const ALERT_IDS = ['growth-spike', 'above-baseline', 'tests-outpace-source', 'concentrated-growth', 'deps-jump', 'unusual-growth'];
 
 export const DEFAULT_CONFIG = Object.freeze({
   // How many points to sample from history, and how to space them:
@@ -50,6 +50,9 @@ export const DEFAULT_CONFIG = Object.freeze({
     minPct: 5,
     // More than this many new dependencies in the latest interval.
     maxNewDeps: 5,
+    // Mark any point that grew (or shrank) more than this many times the
+    // repo's median pace, on the chart and in `check` (0 = off).
+    unusualFactor: 3,
     // Alert ids to turn off, e.g. ["tests-outpace-source"].
     disable: [],
   },
@@ -129,6 +132,6 @@ function validate(c) {
 }
 
 export function starterConfig() {
-  const { points, by, compareTo, ignore, categories, readme, alerts, session } = DEFAULT_CONFIG;
-  return { points, by, compareTo, ignore, categories, readme, alerts, session };
+  const { points, by, compareTo, ignore, categories, readme, alerts, session, ai } = DEFAULT_CONFIG;
+  return { points, by, compareTo, ignore, categories, readme, alerts, session, ai };
 }

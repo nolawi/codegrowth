@@ -288,6 +288,7 @@ table.data thead th { color: var(--text-secondary); font-weight: 500; }
 <li>Code grew +60% (+764 lines) since 2026-11-01, above the 25% limit.</li>
 <li>Latest growth (+764 lines since 2026-11-01) is 6.8x the typical interval (+112).</li>
 <li>test/ accounts for 67% of new lines since 2026-11-01 (+510 of +764). Biggest: test/notifications.test.ts (+155), test/user.more.test.ts (+155), test/user.test.ts (+120).</li>
+<li>Unusual point: +501 lines from 2026-10-25 to 2026-11-01, 4.3x the usual pace (+118 per interval).</li>
 </ul>
 <p>In Claude Code, the session hook says it as it happens, once a session passes your line limit (500 by default):</p>
 <pre class="wrap-text"><code>codegrowth: this session grew the code by +1.3k lines (source +748, tests +510, config +7) across 17 files, over the 500-line limit. Biggest: test/notifications.test.ts (+155). Consider /codegrowth:prune before adding more.</code></pre>

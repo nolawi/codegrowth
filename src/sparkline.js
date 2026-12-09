@@ -53,8 +53,9 @@ const MIN_LABEL_BAND = 14;
 // points: snapshot points ({ label, totals }), oldest first.
 // bands: optional shaded spans [{ from, to, label, tone: 'warn' | 'good' }] by point index.
 // kind: "line" (one line per category) or "area" (stacked, so the top edge is the total).
+// marks: unusual points to flag [{ index, factor, kind: 'growth' | 'drop' }], from unusualPoints().
 // since: { label, pct } to show the change since a release instead of since the first point.
-export function growthChartSvg(points, theme = 'light', { width = 720, height = 220, bands = [], kind = 'line', since = null } = {}) {
+export function growthChartSvg(points, theme = 'light', { width = 720, height = 220, bands = [], kind = 'line', marks = [], since = null } = {}) {
   const t = THEMES[theme] || THEMES.light;
   const n = points.length;
   const area = kind === 'area';
@@ -121,6 +122,19 @@ export function growthChartSvg(points, theme = 'light', { width = 720, height = 
     out.push(`<text x="${r1(x(i))}" y="${height - 8}" font-size="11" fill="${t.muted}" text-anchor="${anchor}">${esc(shortLabel(points[i].label))}</text>`);
   }
 
+  // Unusual points: a dashed rule at the point and its pace above the plot,
+  // drawn last so the lines and bands don't hide them.
+  const drawMarks = () => {
+    for (const m of marks) {
+      if (!(m.index > 0 && m.index < n)) continue;
+      const c = t.band[m.kind === 'drop' ? 1 : 0];
+      const xx = r1(x(m.index));
+      out.push(`<line x1="${xx}" y1="${T - 4}" x2="${xx}" y2="${height - B}" stroke="${c}" stroke-width="1.5" stroke-dasharray="3 3"/>`);
+      const anchor = m.index === n - 1 ? 'end' : 'middle';
+      out.push(`<text x="${xx}" y="${T - 8}" font-size="11" font-weight="600" fill="${c}" text-anchor="${anchor}">${m.kind === 'drop' ? '▼' : '▲'} ${m.factor}x</text>`);
+    }
+  };
+
   if (area) {
     // Stacked bands, bottom up, then a 2px surface-colored gap along each
     // inner edge so neighbouring bands stay apart.
@@ -142,6 +156,7 @@ export function growthChartSvg(points, theme = 'light', { width = 720, height = 
         out.push(`<text x="${r1(xEnd(n - 1) + 10)}" y="${r1(mids[i] + 4)}" font-size="12" fill="${t.text}">${SERIES[i].label} <tspan fill="${t.muted}">${fmtNum(v[n - 1])}</tspan></text>`);
       });
     }
+    drawMarks();
     out.push('</svg>', '');
     return out.join('\n');
   }
@@ -159,6 +174,7 @@ export function growthChartSvg(points, theme = 'light', { width = 720, height = 
     out.push(`<text x="${r1(x(n - 1) + 10)}" y="${r1(ends[i] + 4)}" font-size="12" fill="${t.text}">${SERIES[i].label} <tspan fill="${t.muted}">${fmtNum(v[n - 1])}</tspan></text>`);
   });
 
+  drawMarks();
   out.push('</svg>', '');
   return out.join('\n');
 }

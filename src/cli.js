@@ -11,6 +11,7 @@ import { pruneReport } from './prune.js';
 import { diffCommits, diffMarkdown } from './diff.js';
 import { repoRoot } from './git.js';
 import { relative } from 'node:path';
+import { aiReport, aiHeadline, formatAi, recordSession } from './ai.js';
 import { growthSinceRelease, sinceReleaseText } from './since-release.js';
 import { fmtNum, fmtPct, pctChange, textTable, sparkText } from './format.js';
 
