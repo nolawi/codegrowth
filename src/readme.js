@@ -2,18 +2,22 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 
 import { join, dirname, relative } from 'node:path';
 import { fmtNum, fmtPct, pctChange } from './format.js';
 import { growthChartSvg } from './sparkline.js';
+import { sinceReleaseText } from './since-release.js';
 import { unusualPoints } from './alerts.js';
 
 export const START = '<!-- codegrowth:start -->';
 export const END = '<!-- codegrowth:end -->';
 
-export function summaryLine(snap) {
+// sinceRelease: growth since the last release tag (compareTo: "last-release"),
+// shown instead of the change since the first point.
+export function summaryLine(snap, sinceRelease = null) {
   const pts = snap.points;
   const first = pts[0];
   const last = pts[pts.length - 1];
   const t = last.totals;
   const parts = [`**Code size:** ${fmtNum(t.total)} lines`];
-  if (pts.length > 1) parts[0] += ` (${fmtPct(pctChange(first.totals.total, t.total))} since ${first.label})`;
+  if (sinceRelease) parts[0] += ` (${sinceReleaseText(sinceRelease)})`;
+  else if (pts.length > 1) parts[0] += ` (${fmtPct(pctChange(first.totals.total, t.total))} since ${first.label})`;
   parts.push(`source ${fmtNum(t.source)}`, `tests ${fmtNum(t.tests)}`);
   if (last.deps) parts.push(`${last.deps} deps`);
   return parts.join(' · ');
@@ -21,12 +25,12 @@ export function summaryLine(snap) {
 
 // Renders the block that goes between the markers. Kept under ~15 lines:
 // summary, optional notes, optional sparkline, and a table of the last rows.
-export function renderBlock(snap, { rows = 5, sparkline = null, notes = [] } = {}) {
+export function renderBlock(snap, { rows = 5, sparkline = null, notes = [], sinceRelease = null } = {}) {
   const pts = snap.points;
   const shown = pts.slice(-rows);
   const offset = pts.length - shown.length;
   const label = snap.by === 'tag' ? 'Release' : ['ago', 'day', 'commit'].includes(snap.by) ? 'When' : 'Date';
-  const lines = [START, summaryLine(snap)];
+  const lines = [START, summaryLine(snap, sinceRelease)];
   for (const n of notes) lines.push(`> ${n}`);
   if (sparkline) {
     lines.push('');
@@ -109,7 +113,7 @@ export function readmeStatus(root, config, file) {
   return { file: rel.split('\\').join('/'), exists, block, offer: config.readme.offer };
 }
 
-export function writeReadme(root, snap, config, { file, svg, chart, check = false, notes = [] } = {}) {
+export function writeReadme(root, snap, config, { file, svg, chart, check = false, notes = [], sinceRelease = null } = {}) {
   const rc = config.readme;
   const mdPath = join(root, file || findReadme(root, rc.file));
   const useSvg = svg ?? rc.sparkline;
@@ -121,14 +125,14 @@ export function writeReadme(root, snap, config, { file, svg, chart, check = fals
     const marks = (config.alerts.disable || []).includes('unusual-growth') ? [] : unusualPoints(snap, config.alerts);
     for (const theme of ['light', 'dark']) {
       const abs = join(root, rc.svgDir, `growth-${theme}.svg`);
-      svgFiles[theme] = { abs, content: growthChartSvg(snap.points, theme, { kind: chart || rc.chart, marks }) };
+      svgFiles[theme] = { abs, content: growthChartSvg(snap.points, theme, { kind: chart || rc.chart, marks, since: sinceRelease ? { label: sinceRelease.tag, pct: sinceRelease.pct } : null }) };
     }
     const rel = (abs) => toPosix(relative(dirname(mdPath), abs));
     sparkline = { light: rel(svgFiles.light.abs), dark: rel(svgFiles.dark.abs) };
   }
 
   const before = existsSync(mdPath) ? readFileSync(mdPath, 'utf8') : '';
-  const after = upsertBlock(before, renderBlock(snap, { rows: rc.rows, sparkline, notes }));
+  const after = upsertBlock(before, renderBlock(snap, { rows: rc.rows, sparkline, notes, sinceRelease }));
   if (after !== before) changed.push(mdPath);
   for (const f of Object.values(svgFiles)) {
     const old = existsSync(f.abs) ? readFileSync(f.abs, 'utf8') : null;

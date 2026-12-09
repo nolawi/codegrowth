@@ -222,6 +222,12 @@ jobs:
 { "alerts": { "disable": ["tests-outpace-source"] } }
 ```
 
+**Size per version (libraries).** Report growth since the last release tag in the README headline, `check` and the PR comment, for example "+1.2k lines (+8%) since v1.4.0":
+
+```json
+{ "compareTo": "last-release" }
+```
+
 **Mark fewer unusual points.** By default a point that grew (or shrank) more than 3 times the repo's usual pace gets a ▲ or ▼ on the chart and a line in `check`. Raise the factor to mark only the outliers, or set 0 to turn it off:
 
 ```json

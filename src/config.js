@@ -11,6 +11,10 @@ export const DEFAULT_CONFIG = Object.freeze({
   // for young repos), "tag", "week", "month", "commit".
   points: 8,
   by: 'auto',
+  // What the README headline, `check` and the PR comment compare with:
+  // "previous" (the first point of the window) or "last-release" (the newest
+  // release tag, e.g. "+1.2k lines since v1.4.0").
+  compareTo: 'previous',
   // Extra paths to skip, gitignore-style globs. Vendored, generated and lock
   // files are already skipped by default.
   ignore: [],
@@ -107,6 +111,7 @@ function validate(c) {
   const problems = [];
   if (!Number.isInteger(c.points) || c.points < 2 || c.points > 52) problems.push('"points" must be an integer from 2 to 52');
   if (!['auto', 'ago', 'day', 'tag', 'week', 'month', 'commit'].includes(c.by)) problems.push('"by" must be one of auto, ago, day, tag, week, month, commit');
+  if (!['previous', 'last-release'].includes(c.compareTo)) problems.push('"compareTo" must be "previous" or "last-release"');
   if (!Array.isArray(c.ignore)) problems.push('"ignore" must be an array of globs');
   for (const [k, v] of Object.entries(c.categories || {})) {
     if (!['source', 'tests', 'docs', 'config'].includes(k)) problems.push(`unknown category "${k}" (use source, tests, docs, config)`);
@@ -127,6 +132,6 @@ function validate(c) {
 }
 
 export function starterConfig() {
-  const { points, by, ignore, categories, readme, alerts, session, ai } = DEFAULT_CONFIG;
-  return { points, by, ignore, categories, readme, alerts, session, ai };
+  const { points, by, compareTo, ignore, categories, readme, alerts, session, ai } = DEFAULT_CONFIG;
+  return { points, by, compareTo, ignore, categories, readme, alerts, session, ai };
 }
