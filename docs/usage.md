@@ -252,4 +252,10 @@ jobs:
 { "session": { "maxLines": 300, "maxPct": 2 } }
 ```
 
+**See how much growth comes from Claude Code sessions (plugin):** this records each session's line totals in `.git/codegrowth/` and makes `codegrowth ai` and `snapshot` report the share of the last 14 days' growth:
+
+```json
+{ "ai": { "track": true, "days": 14 } }
+```
+
 The full list of keys is in the [README's Configuration section](../README.md#configuration).
