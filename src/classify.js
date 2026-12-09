@@ -7,7 +7,8 @@ export const CATEGORIES = ['source', 'tests', 'docs', 'config'];
 export const BUILTIN_SKIP = [
   'node_modules/', 'bower_components/', 'jspm_packages/', 'vendor/', 'vendors/', 'third_party/', 'third-party/',
   'external/', 'Pods/', 'Carthage/', '.yarn/', '.pnp.*',
-  'dist/', 'build/', 'out/', 'target/', '.next/', '.nuxt/', '.svelte-kit/', 'coverage/', '.venv/', 'venv/',
+  'dist/', 'build/', 'out/', 'target/', '.next/', '.nuxt/', '.svelte-kit/', '.angular/', '.turbo/',
+  '.parcel-cache/', '.output/', '.vercel/', '.expo/', '.docusaurus/', '.cache/', 'coverage/', '.venv/', 'venv/',
   '__pycache__/', '*.egg-info/', 'site-packages/', '.tox/', '.gradle/', '.idea/', '.vscode/',
   '*.lock', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock',
   'Cargo.lock', 'Gemfile.lock', 'composer.lock', 'poetry.lock', 'Pipfile.lock', 'uv.lock', 'go.sum',

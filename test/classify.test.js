@@ -31,7 +31,10 @@ test('skips vendored, generated and lock files', () => {
     'node_modules/x/index.js', 'vendor/github.com/a/b.go', 'dist/app.js', 'package-lock.json',
     'yarn.lock', 'poetry.lock', 'go.sum', 'static/app.min.js', 'api/user.pb.go', 'proto/a_pb2.py',
     'src/__snapshots__/a.test.js.snap', '.codegrowth/growth-light.svg',
+    '.angular/cache/x.js', '.turbo/cache/x.js', '.parcel-cache/x.js', '.output/server/index.mjs',
+    '.vercel/output/functions/fn.js', '.expo/web/cache/x.js', '.docusaurus/routes.js', '.cache/babel/x.js',
   ]) assert.equal(classify(path, cfg), null, path);
+  assert.equal(classify('src/cache/index.js', cfg), 'source');
 });
 
 test('user ignore and category overrides win', () => {

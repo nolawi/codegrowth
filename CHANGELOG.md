@@ -24,6 +24,7 @@ From trial runs on flask, commander.js, glow and fastify:
 - Prune no longer flags `examples/`, `benchmarks/`, `tools/`, `.prettierrc.js`-style config files or `*.test-d.ts` type tests as unreferenced.
 - Prune double-checks unused npm dependencies with `git grep`, so imports from build scripts and generated files count, and treats ESLint/Prettier/Stylelint plugins and configs as tooling.
 - Duplicate-file detection ignores dotfiles such as copied `.gitignore`s.
+- Built-in skip rules now also exclude `.angular/`, `.turbo/`, `.parcel-cache/`, `.output/`, `.vercel/`, `.expo/`, `.docusaurus/`, and `.cache/` build caches.
 
 ## [0.1.0] - Unreleased
 
