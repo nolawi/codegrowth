@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - `readme.chart: "area"` and `codegrowth readme --chart area`: a stacked area chart, so the top edge is the total and each band shows the mix of source, tests and docs + config. Bands are separated by a 2 px gap in the page color and labelled at their right end, with a legend only when a band is too thin to label. The line chart stays the default (#68).
+- Unusual points: any point whose growth or drop is more than `alerts.unusualFactor` (default 3) times the repo's median pace, and at least `alerts.minLines`, gets a ▲ or ▼ with its factor on the README chart, and `check` reports it as `unusual-growth` with a one-line reason, for example "+3k lines from w2 to w3, 15x the usual pace". Releases, weeks and months are compared per interval, relative points per day. The latest point is left out when `above-baseline` already reports it (#79).
 
 ### Fixed
 

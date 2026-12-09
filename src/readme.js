@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 
 import { join, dirname, relative } from 'node:path';
 import { fmtNum, fmtPct, pctChange } from './format.js';
 import { growthChartSvg } from './sparkline.js';
+import { unusualPoints } from './alerts.js';
 
 export const START = '<!-- codegrowth:start -->';
 export const END = '<!-- codegrowth:end -->';
@@ -117,9 +118,10 @@ export function writeReadme(root, snap, config, { file, svg, chart, check = fals
   let sparkline = null;
   const svgFiles = {};
   if (useSvg && snap.points.length > 1) {
+    const marks = (config.alerts.disable || []).includes('unusual-growth') ? [] : unusualPoints(snap, config.alerts);
     for (const theme of ['light', 'dark']) {
       const abs = join(root, rc.svgDir, `growth-${theme}.svg`);
-      svgFiles[theme] = { abs, content: growthChartSvg(snap.points, theme, { kind: chart || rc.chart }) };
+      svgFiles[theme] = { abs, content: growthChartSvg(snap.points, theme, { kind: chart || rc.chart, marks }) };
     }
     const rel = (abs) => toPosix(relative(dirname(mdPath), abs));
     sparkline = { light: rel(svgFiles.light.abs), dark: rel(svgFiles.dark.abs) };
