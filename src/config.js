@@ -21,6 +21,9 @@ export const DEFAULT_CONFIG = Object.freeze({
   readme: {
     file: 'README.md',
     sparkline: true,
+    // Chart style: "line" (one line per category) or "area" (stacked bands
+    // whose top edge is the total).
+    chart: 'line',
     svgDir: '.codegrowth',
     rows: 5,
     // Show the most important growth alert as a note under the summary.
@@ -112,6 +115,7 @@ function validate(c) {
       else for (const id of v) if (!ALERT_IDS.includes(id)) problems.push(`unknown alert "${id}" in "alerts.disable" (use ${ALERT_IDS.join(', ')})`);
     } else if (typeof v !== 'number' || v < 0) problems.push(`"alerts.${k}" must be a non-negative number`);
   }
+  if (!['line', 'area'].includes(c.readme?.chart)) problems.push('"readme.chart" must be "line" or "area"');
   if (typeof c.readme?.offer !== 'boolean') problems.push('"readme.offer" must be true or false');
   if (c.session && (typeof c.session.maxPct !== 'number' || c.session.maxPct < 0 || c.session.maxPct > 100)) problems.push('"session.maxPct" must be a number from 0 to 100');
   if (typeof c.ai?.track !== 'boolean') problems.push('"ai.track" must be true or false');

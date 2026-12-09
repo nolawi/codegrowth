@@ -44,6 +44,10 @@ test('invalid config is reported clearly', () => {
     assert.deepEqual(loadConfig(dir).alerts.disable, ['deps-jump']);
     writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ session: { maxPct: 150 } }));
     assert.throws(() => loadConfig(dir), /"session.maxPct" must be a number from 0 to 100/);
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ readme: { chart: 'pie' } }));
+    assert.throws(() => loadConfig(dir), /"readme.chart" must be "line" or "area"/);
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ readme: { chart: 'area' } }));
+    assert.equal(loadConfig(dir).readme.chart, 'area');
     writeFileSync(join(dir, '.codegrowth.json'), '{ nope');
     assert.throws(() => loadConfig(dir), /could not read/);
   } finally { rmSync(dir, { recursive: true, force: true }); }

@@ -202,6 +202,7 @@ jobs:
 - **Where it goes.** When the markers are missing, the block is added at the end of the file. When they're there, only the text between them is replaced, so you can move the markers anywhere.
 - **Another file.** To keep the README clean, use `codegrowth readme --file docs/STATS.md`, or `"readme": { "file": "docs/STATS.md" }` in the config. Chart paths are written relative to that file.
 - **Charts.** A light and a dark SVG are written to `.codegrowth/`. Commit them along with the block. GitHub shows the one that matches the reader's theme. Use `--no-svg` or `"readme": { "sparkline": false }` for a table only.
+- **Chart style.** The default is a line per category. For a stacked area chart, where the top edge is the total and each band shows how much is source, tests and docs + config, set `"readme": { "chart": "area" }` or run `codegrowth readme --chart area`. Each band is labelled at its right end; when a band is too thin for its label, a legend is shown instead.
 - **Keeping it fresh.** Use `codegrowth readme --check` in CI (it exits 1 when the block is stale), or let the Action commit it for you.
 - **It doesn't count itself.** The block and `.codegrowth/` are skipped when lines are counted, so refreshing the block doesn't change the numbers.
 

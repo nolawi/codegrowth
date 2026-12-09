@@ -27,6 +27,8 @@ Commands:
   readme               Write the codegrowth block into README.md (between markers)
                          --file <path>              markdown file (default README.md)
                          --no-svg                   skip the chart images
+                         --chart line|area          chart style (default line;
+                                                    area stacks the categories)
                          --check                    exit 1 if the block is out of date
                          --decline                  don't write; stop offering the block
                                                     (sets readme.offer: false)
@@ -272,11 +274,12 @@ const commands = {
 
   async readme(argv, io) {
     if (argv.includes('--decline')) return declineReadme(argv, io);
-    const { snap, config, opts, cwd } = takeSnapshot(argv, io, { file: 'string', svg: 'boolean', check: 'boolean' });
+    const { snap, config, opts, cwd } = takeSnapshot(argv, io, { file: 'string', svg: 'boolean', chart: 'string', check: 'boolean' });
+    if (opts.chart !== undefined && !['line', 'area'].includes(opts.chart)) throw new Error('--chart must be line or area');
     const root = repoRoot(cwd);
     warnShallow(snap, io);
     const notes = config.readme.alerts ? computeAlerts(snap, config.alerts).slice(0, 1).map((a) => `⚠️ ${a.message}`) : [];
-    const res = writeReadme(root, snap, config, { file: opts.file, svg: opts.svg, check: opts.check, notes });
+    const res = writeReadme(root, snap, config, { file: opts.file, svg: opts.svg, chart: opts.chart, check: opts.check, notes });
     const names = res.changed.map((f) => relative(root, f).split('\\').join('/'));
     if (opts.check) {
       if (names.length) { out(io, `out of date: ${names.join(', ')} (run: codegrowth readme)`); return 1; }
