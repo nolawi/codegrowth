@@ -24,6 +24,45 @@ export function fileGrowth(snap) {
   return out.sort((x, y) => y.delta - x.delta || x.path.localeCompare(y.path));
 }
 
+// Growth per interval: per day for relative points ("1 week ago", "1 month
+// ago"), which are unevenly spaced, and per interval for releases, weeks and months.
+function intervalRates(snap, timed = ['ago', 'day', 'commit']) {
+  const pts = snap.points;
+  const perDay = timed.includes(snap.by) && pts.every((p) => Number.isFinite(p.time));
+  const span = (a, b) => Math.max(b.time - a.time, 3600) / 86400;
+  const rate = (i) => (pts[i].totals.total - pts[i - 1].totals.total) / (perDay ? span(pts[i - 1], pts[i]) : 1);
+  return { perDay, rate };
+}
+
+// Points whose growth (or shrinkage) is far outside the repo's own normal:
+// more than `unusualFactor` times the median pace, and at least `minLines`.
+// Returns [{ index, from, to, delta, factor, kind: 'growth' | 'drop', reason }].
+export function unusualPoints(snap, t) {
+  const pts = snap.points;
+  if (pts.length < 4 || !(t.unusualFactor > 0)) return [];
+  // Commit-spaced points are evenly spaced by commit count, not time, so they
+  // are compared per interval here: an hour with many commits is not unusual.
+  const { perDay, rate } = intervalRates(snap, ['ago', 'day']);
+  const rates = [];
+  for (let i = 1; i < pts.length; i++) rates.push(rate(i));
+  const typical = median(rates);
+  if (!(typical > 0)) return [];
+  const pace = perDay ? `about ${fmtSigned(Math.round(typical))} a day` : `${fmtSigned(Math.round(typical))} per interval`;
+  const out = [];
+  for (let i = 1; i < pts.length; i++) {
+    const delta = pts[i].totals.total - pts[i - 1].totals.total;
+    const factor = Math.round((Math.abs(rates[i - 1]) / typical) * 10) / 10;
+    if (Math.abs(delta) < t.minLines || factor <= t.unusualFactor) continue;
+    const kind = delta > 0 ? 'growth' : 'drop';
+    const what = kind === 'growth' ? `${factor}x the usual pace` : `a drop ${factor}x the usual pace`;
+    out.push({
+      index: i, from: pts[i - 1].label, to: pts[i].label, delta, factor, kind,
+      reason: `${fmtSigned(delta)} lines from ${pts[i - 1].label} to ${pts[i].label}, ${what} (${pace})`,
+    });
+  }
+  return out;
+}
+
 // Returns [{ id, message, data }]. Thresholds come from config.alerts.
 export function computeAlerts(snap, t) {
   const pts = snap.points;
@@ -51,9 +90,7 @@ export function computeAlerts(snap, t) {
   // weeks and months are compared per interval; relative points ("1 week ago",
   // "1 month ago") are unevenly spaced, so they are compared per day.
   if (pts.length >= 4) {
-    const perDay = ['ago', 'day', 'commit'].includes(snap.by) && pts.every((p) => Number.isFinite(p.time));
-    const span = (a, b) => Math.max(b.time - a.time, 3600) / 86400;
-    const rate = (i) => (pts[i].totals.total - pts[i - 1].totals.total) / (perDay ? span(pts[i - 1], pts[i]) : 1);
+    const { perDay, rate } = intervalRates(snap);
     const earlier = [];
     for (let i = 1; i < pts.length - 1; i++) earlier.push(rate(i));
     const base = median(earlier);
@@ -110,6 +147,18 @@ export function computeAlerts(snap, t) {
       id: 'deps-jump',
       message: `${dDeps} dependencies added ${since} (now ${last.deps}). Check for unused or overlapping packages.`,
       data: { delta: dDeps, deps: last.deps },
+    });
+  }
+
+  // 6. Any point far outside the repo's own normal, earlier ones included.
+  // The latest one is left out when above-baseline already reports it.
+  const baselineFired = alerts.some((a) => a.id === 'above-baseline');
+  const odd = unusualPoints(snap, t).filter((u) => !(baselineFired && u.index === pts.length - 1));
+  if (odd.length) {
+    alerts.push({
+      id: 'unusual-growth',
+      message: `Unusual ${odd.length === 1 ? 'point' : 'points'}: ${odd.map((u) => u.reason).join('; ')}.`,
+      data: { points: odd },
     });
   }
 
