@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- `readme.chart: "area"` and `codegrowth readme --chart area`: a stacked area chart, so the top edge is the total and each band shows the mix of source, tests and docs + config. Bands are separated by a 2 px gap in the page color and labelled at their right end, with a legend only when a band is too thin to label. The line chart stays the default (#68).
+- `codegrowth ai`: how much of the last week's growth came from Claude Code sessions and from commits with a `Co-Authored-By: Claude` trailer, for example "Claude Code sessions added +2.1k lines this week, 60% of the +3.5k net growth". Session tracking is opt-in with `"ai": { "track": true }`: the session hooks then keep each session's line totals (no file names or content) for 90 days in `.git/codegrowth/sessions.json`, and `snapshot` adds the same line. `ai.days` and `--days` set the window. Tracking works with session warnings turned off (#78).
 
 ### Fixed
 
