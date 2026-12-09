@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject `--points` values outside the whole-number range of 2 to 52 (#147).
+
 ## [0.2.2] - 2026-12-09
 
 ### Changed

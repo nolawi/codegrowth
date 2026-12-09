@@ -114,6 +114,9 @@ export function takeSnapshot(argv, io, extra = {}) {
   const cwd = opts.cwd || io.cwd;
   const config = loadConfig(cwd, opts.config);
   if (opts.by && !['auto', 'ago', 'day', 'tag', 'week', 'month', 'commit'].includes(opts.by)) throw new Error('--by must be auto, ago, day, tag, week, month or commit');
+  if (opts.points !== undefined && (!Number.isInteger(opts.points) || opts.points < 2 || opts.points > 52)) {
+    throw new Error('--points must be a whole number from 2 to 52');
+  }
   // A short status line on interactive terminals, erased once the numbers are in.
   const tty = !opts.json && io.stderr && io.stderr.isTTY;
   let shown = false;

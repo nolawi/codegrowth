@@ -1,4 +1,6 @@
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { FixtureRepo, lines, T0, DAY } from './fixture.js';
 import { snapshot, selectPoints, dirKey } from '../src/snapshot.js';
@@ -192,5 +194,50 @@ test('a status line on interactive terminals only, erased when done', async () =
     assert.doesNotMatch(tty.out, /measuring/);
     assert.equal((await go(['snapshot', '--json'], true)).err, '');
     assert.equal((await go(['snapshot'], false)).err, '');
+  } finally { r.cleanup(); }
+});
+
+const cliPath = fileURLToPath(new URL('../cli/codegrowth.js', import.meta.url));
+
+function invokeCli(args, cwd) {
+  return spawnSync(process.execPath, [cliPath, ...args], { cwd, encoding: 'utf8' });
+}
+
+test('snapshot rejects points outside the supported integer range', () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, { 'src/a.js': lines(1) });
+    for (const points of ['1', '53', '2.5']) {
+      const { status, stdout, stderr } = invokeCli(['snapshot', '--json', '--points', points], r.dir);
+      assert.equal(status, 2, `--points ${points}: ${stderr}`);
+      assert.equal(stdout, '');
+      assert.match(stderr, /--points must be a whole number from 2 to 52/);
+    }
+  } finally { r.cleanup(); }
+});
+
+test('readme, check and prune validate points through the shared snapshot path', () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, { 'src/a.js': lines(1) });
+    for (const args of [['readme', '--check'], ['check'], ['prune']]) {
+      const { status, stdout, stderr } = invokeCli([...args, '--points=1'], r.dir);
+      assert.equal(status, 2, `${args[0]}: ${stderr}`);
+      assert.equal(stdout, '');
+      assert.match(stderr, /--points must be a whole number from 2 to 52/);
+    }
+  } finally { r.cleanup(); }
+});
+
+test('snapshot accepts both points boundaries', async () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, { 'src/a.js': lines(1) });
+    r.commit(T0 + DAY, { 'src/a.js': lines(2) });
+    for (const points of ['2', '52']) {
+      const { code, stdout, stderr } = await run(['snapshot', '--json', '--by', 'commit', `--points=${points}`], r.dir);
+      assert.equal(code, 0, stderr);
+      assert.equal(JSON.parse(stdout).points.length, 2);
+    }
   } finally { r.cleanup(); }
 });
