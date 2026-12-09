@@ -127,7 +127,7 @@ This repo's own block is at the [bottom of this page](#this-repo).
 
 - **Hooks.** On SessionStart, Stop and SessionEnd, Claude Code starts `node` directly (no shell) with the arguments `${CLAUDE_PLUGIN_ROOT}/cli/codegrowth.js hook <event>`. That is the same CLI that is in this repository, as readable source with no dependencies.
 - **Git, read-only.** The CLI runs `git log`, `show`, `ls-tree`, `cat-file`, `diff`, `ls-files`, `grep`, `for-each-ref` and `rev-parse` in the repository you're working in. It never commits, pushes or changes git state.
-- **Files it writes.** The hooks keep a small JSON baseline per session in the plugin data folder (`$CLAUDE_PLUGIN_DATA`), and remove it when the session ends. Files in your repo change only when you ask: `readme` writes the README block and `.codegrowth/*.svg`, and `init` writes `.codegrowth.json`. `prune` only suggests and never deletes or edits anything.
+- **Files it writes.** The hooks keep a small JSON baseline per session in the plugin data folder (`$CLAUDE_PLUGIN_DATA`), and remove it when the session ends. Only if you set `"ai": { "track": true }`, they also keep each session's line totals (a hashed session id, start and end time, lines added and removed per category, no file names or content) for 90 days in `.git/codegrowth/sessions.json`, which git never commits. Files in your repo change only when you ask: `readme` writes the README block and `.codegrowth/*.svg`, and `init` writes `.codegrowth.json`. `prune` only suggests and never deletes or edits anything.
 - **Network.** None. The plugin makes no network requests, has no telemetry and sends nothing anywhere. `prune` checks whether tools like knip or vulture are on your PATH, but never runs or installs them.
 - **Credentials.** None. It reads no tokens or keys. The GitHub Action is separate from the plugin, and uses only the token you pass it in your workflow.
 
@@ -143,12 +143,32 @@ npx codegrowth snapshot --json     # the same, as JSON
 npx codegrowth check               # growth alerts (--fail exits 1 if any fire)
 npx codegrowth prune               # what could be cut (never deletes anything)
 npx codegrowth diff main           # line growth of this branch against main
+npx codegrowth ai                  # how much of this week's growth came from Claude
 npx codegrowth readme              # write or refresh the README block
 npx codegrowth readme --check      # exit 1 if the block is out of date
 npx codegrowth init                # write a starter .codegrowth.json
 ```
 
 From a clone of this repo, `node cli/codegrowth.js <command>` does the same thing.
+
+### Growth from Claude Code sessions
+
+`codegrowth ai` shows how much of the code's recent growth came from AI coding, for example:
+
+```
+Code growth this week: +3.5k lines (HEAD vs 2026-12-02)
+
+Claude Code sessions added +2.1k lines this week, 60% of the +3.5k net growth (14 sessions).
+  by category: source +1.6k, tests +420, docs +80
+Commits with a Co-Authored-By: Claude trailer: 18 of 31, +1.9k lines (54% of growth).
+```
+
+It uses two signals:
+
+- **Sessions (opt-in).** Set `"ai": { "track": true }` in `.codegrowth.json`. The plugin's session hooks then save each session's net line change, counted the same way as the rest of codegrowth, to `.git/codegrowth/sessions.json` (never committed, kept 90 days). `snapshot` adds the same one-line summary.
+- **Co-author trailers (always).** Commits from the last `--days` (default `ai.days`, 7) whose message has a `Co-Authored-By:` trailer naming Claude, with their line changes in counted files. It's a rough signal: not every tool adds the trailer, and people edit those commits too.
+
+Session lines include work that isn't committed yet, and code can be cut back later, so the shares are a guide and can add up to more than 100%. `--json` prints the numbers.
 
 ### Choosing history points
 
@@ -184,7 +204,8 @@ Put a `.codegrowth.json` in the repo root. Every key is optional:
     "minPct": 5,
     "maxNewDeps": 5
   },
-  "session": { "enabled": true, "maxLines": 500, "maxPct": 0 }
+  "session": { "enabled": true, "maxLines": 500, "maxPct": 0 },
+  "ai": { "track": false, "days": 7 }
 }
 ```
 
@@ -242,8 +263,8 @@ codegrowth measuring itself, refreshed by its own GitHub Action:
 MIT
 
 <!-- codegrowth:start -->
-**Code size:** 6.9k lines (+37% since v0.1.0) · source 3.2k · tests 1.7k
-> ⚠️ Tests grew +37% since v0.1.0 while source grew +17%. Look for duplicated or oversized tests.
+**Code size:** 7.3k lines (+45% since v0.1.0) · source 3.4k · tests 1.8k
+> ⚠️ Tests grew +49% since v0.1.0 while source grew +25%. Look for duplicated or oversized tests.
 
 ![Code size over time by category](.codegrowth/growth-light.svg#gh-light-mode-only)![Code size over time by category](.codegrowth/growth-dark.svg#gh-dark-mode-only)
 
@@ -253,5 +274,5 @@ MIT
 | v0.2.0 | 2.9k | 1.3k | 618 | 5.4k (+7.8%) |
 | v0.2.1 | 3.1k | 1.5k | 1.1k | 6.4k (+17%) |
 | v0.2.2 | 3.2k | 1.6k | 1.3k | 6.7k (+5.7%) |
-| HEAD | 3.2k | 1.7k | 1.3k | 6.9k (+2.6%) |
+| HEAD | 3.4k | 1.8k | 1.3k | 7.3k (+8.3%) |
 <!-- codegrowth:end -->

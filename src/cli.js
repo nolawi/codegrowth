@@ -1,6 +1,6 @@
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { startSession, loadSession, saveSession, endSession, measureSession, sessionSummary, sessionLimit, sessionWarningsOff, trackingOff } from './session.js';
-import { isGitRepo } from './git.js';
+import { isGitRepo, hasCommits, isShallow } from './git.js';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, starterConfig, CONFIG_FILE } from './config.js';
@@ -43,6 +43,11 @@ Commands:
                          --markdown                 PR-comment markdown
                          --threshold <lines>        flag growth at or above this
                          --fail                     exit 1 when over the threshold
+                         --json                     print JSON
+  ai                   How much of the recent growth came from Claude Code
+                       sessions (opt-in: "ai": { "track": true }) and from
+                       commits with a Co-Authored-By: Claude trailer
+                         --days <n>                 window in days (default 7)
                          --json                     print JSON
   hook <event>         Claude Code hook entry point (session-start, stop, session-end);
                          reads the hook's JSON on stdin
@@ -182,7 +187,10 @@ async function runHook(event, io) {
   const root = repoRoot(cwd);
   if (trackingOff(root)) return 0;
   const config = loadConfig(root);
-  if (config.session.enabled === false || sessionWarningsOff()) return 0;
+  // Warnings and growth tracking are separate: either one keeps the hooks on.
+  const warn = config.session.enabled !== false && !sessionWarningsOff();
+  const track = config.ai.track === true;
+  if (!warn && !track) return 0;
   if (event === 'session-start') {
     startSession(root, config, sessionId, io.stateDir);
     return 0; // SessionStart stdout becomes model context, so print nothing
@@ -194,16 +202,17 @@ async function runHook(event, io) {
   }
   const limit = sessionLimit(config, state);
   const m = measureSession(state, config);
+  if (track && (event === 'stop' || event === 'session-end')) recordSession(root, sessionId, state, m);
   if (event === 'stop') {
     const level = Math.floor(m.net / limit);
-    if (m.net > limit && level > (state.warnedLevel || 0)) {
+    if (warn && m.net > limit && level > (state.warnedLevel || 0)) {
       out(io, JSON.stringify({ systemMessage: `${sessionSummary(m, limit)} Consider /codegrowth:prune before adding more.` }));
       saveSession(sessionId, { ...state, warnedLevel: level }, io.stateDir);
     }
     return 0;
   }
   if (event === 'session-end') {
-    if (m.net > limit) out(io, JSON.stringify({ systemMessage: sessionSummary(m, limit) }));
+    if (warn && m.net > limit) out(io, JSON.stringify({ systemMessage: sessionSummary(m, limit) }));
     endSession(sessionId, io.stateDir);
     return 0;
   }
@@ -245,12 +254,16 @@ const commands = {
 
   async snapshot(argv, io) {
     const { snap, opts, config, cwd } = takeSnapshot(argv, io);
-    const readme = readmeStatus(repoRoot(cwd), config);
+    const root = repoRoot(cwd);
+    const readme = readmeStatus(root, config);
+    // Only with "ai": { "track": true }: the share of growth from Claude Code sessions.
+    const ai = config.ai.track ? aiReport(root, config) : null;
     if (opts.json) {
-      out(io, JSON.stringify({ ...snap, readme }, null, 2));
+      out(io, JSON.stringify({ ...snap, readme, ...(ai ? { ai } : {}) }, null, 2));
       return 0;
     }
     out(io, snapshotTable(snap));
+    if (ai) out(io, aiHeadline(ai));
     warnShallow(snap, io);
     const env = io.env || process.env;
     if (readme.block === 'missing' && readme.offer && io.stdout.isTTY && !env.GITHUB_ACTIONS && !env.CI) {
@@ -275,6 +288,22 @@ const commands = {
       return 0;
     }
     out(io, names.length ? `updated ${names.join(', ')}` : 'already up to date');
+    return 0;
+  },
+
+  async ai(argv, io) {
+    const { opts } = parseArgs(argv, { ...COMMON, days: 'number', json: 'boolean' });
+    if (opts.days !== undefined && (!Number.isInteger(opts.days) || opts.days < 1 || opts.days > 365)) {
+      throw new Error('--days must be a whole number from 1 to 365');
+    }
+    const cwd = opts.cwd || io.cwd;
+    if (!isGitRepo(cwd)) throw new Error(`not a git repository: ${cwd}`);
+    if (!hasCommits(cwd)) throw new Error('the repository has no commits yet');
+    const config = loadConfig(cwd, opts.config);
+    const root = repoRoot(cwd);
+    const report = aiReport(root, config, { days: opts.days || config.ai.days });
+    out(io, opts.json ? JSON.stringify(report, null, 2) : formatAi(report));
+    if (!opts.json) warnShallow({ shallow: isShallow(root) }, io);
     return 0;
   },
 

@@ -61,6 +61,13 @@ export const DEFAULT_CONFIG = Object.freeze({
     // Also warn past this % of the codebase, when that is lower (0 = off).
     maxPct: 0,
   },
+  ai: {
+    // Opt-in: record how many lines each Claude Code session adds (kept in
+    // .git/codegrowth/, never committed) and report the share of growth.
+    track: false,
+    // The window `codegrowth ai` and the snapshot line look back over.
+    days: 7,
+  },
 });
 
 export function loadConfig(cwd, explicitPath) {
@@ -116,6 +123,8 @@ function validate(c) {
   if (!['line', 'area'].includes(c.readme?.chart)) problems.push('"readme.chart" must be "line" or "area"');
   if (typeof c.readme?.offer !== 'boolean') problems.push('"readme.offer" must be true or false');
   if (c.session && (typeof c.session.maxPct !== 'number' || c.session.maxPct < 0 || c.session.maxPct > 100)) problems.push('"session.maxPct" must be a number from 0 to 100');
+  if (typeof c.ai?.track !== 'boolean') problems.push('"ai.track" must be true or false');
+  if (!Number.isInteger(c.ai?.days) || c.ai.days < 1 || c.ai.days > 365) problems.push('"ai.days" must be a whole number from 1 to 365');
   if (problems.length) throw new Error(`invalid ${CONFIG_FILE}:\n  - ${problems.join('\n  - ')}`);
 }
 
