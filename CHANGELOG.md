@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `readme.chart: "area"` and `codegrowth readme --chart area`: a stacked area chart, so the top edge is the total and each band shows the mix of source, tests and docs + config. Bands are separated by a 2 px gap in the page color and labelled at their right end, with a legend only when a band is too thin to label. The line chart stays the default (#68).
+
 ### Fixed
 
 - Reject `--points` values outside the whole-number range of 2 to 52 (#147).

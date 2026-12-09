@@ -108,7 +108,7 @@ export function readmeStatus(root, config, file) {
   return { file: rel.split('\\').join('/'), exists, block, offer: config.readme.offer };
 }
 
-export function writeReadme(root, snap, config, { file, svg, check = false, notes = [] } = {}) {
+export function writeReadme(root, snap, config, { file, svg, chart, check = false, notes = [] } = {}) {
   const rc = config.readme;
   const mdPath = join(root, file || findReadme(root, rc.file));
   const useSvg = svg ?? rc.sparkline;
@@ -119,7 +119,7 @@ export function writeReadme(root, snap, config, { file, svg, check = false, note
   if (useSvg && snap.points.length > 1) {
     for (const theme of ['light', 'dark']) {
       const abs = join(root, rc.svgDir, `growth-${theme}.svg`);
-      svgFiles[theme] = { abs, content: growthChartSvg(snap.points, theme) };
+      svgFiles[theme] = { abs, content: growthChartSvg(snap.points, theme, { kind: chart || rc.chart }) };
     }
     const rel = (abs) => toPosix(relative(dirname(mdPath), abs));
     sparkline = { light: rel(svgFiles.light.abs), dark: rel(svgFiles.dark.abs) };

@@ -173,7 +173,7 @@ Put a `.codegrowth.json` in the repo root. Every key is optional:
   "by": "auto",
   "ignore": ["fixtures/", "*.snap"],
   "categories": { "tests": ["qa/**"], "source": [], "docs": [], "config": [] },
-  "readme": { "file": "README.md", "sparkline": true, "rows": 5, "alerts": true, "offer": true },
+  "readme": { "file": "README.md", "sparkline": true, "chart": "line", "rows": 5, "alerts": true, "offer": true },
   "alerts": {
     "maxGrowthPct": 25,
     "baselineFactor": 2,
@@ -187,7 +187,7 @@ Put a `.codegrowth.json` in the repo root. Every key is optional:
 }
 ```
 
-`readme.sparkline` turns the chart on or off. `readme.offer` set to false stops the snapshot skill from offering the chart and the CLI from printing its tip (`codegrowth readme --decline` sets it for you). `session.maxPct` also warns when a session grows the code by more than that percentage of the codebase, if that is lower than `maxLines`. For example, 2 means 2%. It is off at 0. To turn off one alert, list its id in `alerts.disable`, for example `"disable": ["tests-outpace-source"]`. The ids are `growth-spike`, `above-baseline`, `tests-outpace-source`, `concentrated-growth` and `deps-jump`, and `check --json` prints them.
+`readme.sparkline` turns the chart on or off. `readme.chart` picks its style: `"line"` (the default) draws one line per category, and `"area"` stacks source, tests and docs + config so the top edge is the total and each band shows the mix. `codegrowth readme --chart area` does the same for one run. `readme.offer` set to false stops the snapshot skill from offering the chart and the CLI from printing its tip (`codegrowth readme --decline` sets it for you). `session.maxPct` also warns when a session grows the code by more than that percentage of the codebase, if that is lower than `maxLines`. For example, 2 means 2%. It is off at 0. To turn off one alert, list its id in `alerts.disable`, for example `"disable": ["tests-outpace-source"]`. The ids are `growth-spike`, `above-baseline`, `tests-outpace-source`, `concentrated-growth` and `deps-jump`, and `check --json` prints them.
 
 ## GitHub Action
 
