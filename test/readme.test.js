@@ -71,6 +71,57 @@ test('growth chart svg is deterministic, themed and labelled', () => {
   assert.match(light, /^<svg[^>]+width="720" height="220"/);
 });
 
+test('area chart stacks the categories so the top edge is the total', () => {
+  const pts = [
+    { label: '1 month ago', totals: { source: 1000, tests: 500, docs: 300, config: 100, total: 1900 } },
+    { label: 'now', totals: { source: 2000, tests: 800, docs: 400, config: 200, total: 3400 } },
+  ];
+  const svg = growthChartSvg(pts, 'light', { kind: 'area' });
+  assert.equal(svg, growthChartSvg(pts, 'light', { kind: 'area' }));
+  assert.doesNotMatch(svg, /NaN|undefined/);
+  const polys = [...svg.matchAll(/<polygon points="([^"]+)" fill="(#[0-9a-f]+)"/g)];
+  assert.deepEqual(polys.map((m) => m[2]), ['#257de0', '#f47230', '#00b894'], 'one band per category, bottom up');
+  // The top band's upper edge sits where the total is: 3400 on a 0-4000 axis.
+  const yOf = (v) => 34 + (1 - v / 4000) * (220 - 34 - 28);
+  const topEdge = polys[2][1].split(' ')[1].split(',').map(Number);
+  assert.equal(topEdge[1], Math.round(yOf(3400) * 10) / 10);
+  // 2px gaps in the page color between bands, none above the total.
+  assert.equal([...svg.matchAll(/stroke="#ffffff" stroke-width="2"/g)].length, 2);
+  assert.match(growthChartSvg(pts, 'dark', { kind: 'area' }), /stroke="#0d1117" stroke-width="2"/);
+  // Every band is tall enough, so labels at the right end replace the legend.
+  for (const s of ['Source <tspan', 'Tests <tspan', 'Docs + config <tspan']) assert.ok(svg.includes(s), s);
+  assert.doesNotMatch(svg, /<rect x="44" y="6"/, 'no legend');
+});
+
+test('area chart keeps the legend when a band is too thin to label', () => {
+  const pts = [
+    { label: 'a', totals: { source: 5000, tests: 10, docs: 400, config: 100, total: 5510 } },
+    { label: 'b', totals: { source: 6000, tests: 20, docs: 500, config: 100, total: 6620 } },
+  ];
+  const svg = growthChartSvg(pts, 'light', { kind: 'area' });
+  assert.match(svg, /<rect x="44" y="6"/, 'legend is drawn');
+  assert.doesNotMatch(svg, /Tests <tspan/);
+  // A band with no lines at all doesn't need a label, so it doesn't force the legend.
+  const noTests = pts.map((p) => ({ ...p, totals: { ...p.totals, tests: 0, source: p.totals.source / 2 } }));
+  assert.doesNotMatch(growthChartSvg(noTests, 'light', { kind: 'area' }), /<rect x="44" y="6"/);
+  assert.doesNotMatch(growthChartSvg([pts[0]], 'light', { kind: 'area' }), /NaN/);
+});
+
+test('readme --chart area and readme.chart write the stacked chart', async () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, { 'README.md': '# Demo\n', 'src/a.ts': lines(100), 'test/a.test.ts': lines(60) });
+    r.commit(T0 + 7 * DAY, { 'src/b.ts': lines(80) });
+    const res = await run(['readme', '--by', 'week', '--chart', 'area'], r.dir);
+    assert.equal(res.code, 0, res.stderr);
+    assert.match(readFileSync(join(r.dir, '.codegrowth', 'growth-light.svg'), 'utf8'), /<polygon /);
+    assert.equal((await run(['readme', '--by', 'week', '--check'], r.dir)).code, 1, 'line is still the default');
+    writeFileSync(join(r.dir, '.codegrowth.json'), JSON.stringify({ readme: { chart: 'area' } }));
+    assert.equal((await run(['readme', '--by', 'week', '--check'], r.dir)).code, 0);
+    await assert.rejects(run(['readme', '--chart', 'pie'], r.dir), /--chart must be line or area/);
+  } finally { r.cleanup(); }
+});
+
 test('readme command writes the block and svgs, and is idempotent', async () => {
   const r = new FixtureRepo();
   try {

@@ -6,8 +6,10 @@ import { fmtNum, fmtPct, pctChange } from './format.js';
 // Series colors follow a validated categorical palette, stepped separately
 // for light and dark backgrounds. Text uses neutral inks, never series colors.
 export const THEMES = {
-  light: { band: ['#f47230', '#00b894'], bandOpacity: 0.1, series: ['#257de0', '#f47230', '#00b894'], text: '#1f2328', muted: '#59636e', grid: '#d8dee4', axis: '#afb8c1' },
-  dark: { band: ['#e76624', '#00a888'], bandOpacity: 0.16, series: ['#338ced', '#e76624', '#00a888'], text: '#f0f6fc', muted: '#9198a1', grid: '#30363d', axis: '#484f58' },
+  // `surface` is the page behind the chart (GitHub's light and dark canvas): the
+  // stacked area chart draws the gaps between its bands in it.
+  light: { band: ['#f47230', '#00b894'], bandOpacity: 0.1, series: ['#257de0', '#f47230', '#00b894'], text: '#1f2328', muted: '#59636e', grid: '#d8dee4', axis: '#afb8c1', surface: '#ffffff', areaOpacity: 0.85 },
+  dark: { band: ['#e76624', '#00a888'], bandOpacity: 0.16, series: ['#338ced', '#e76624', '#00a888'], text: '#f0f6fc', muted: '#9198a1', grid: '#30363d', axis: '#484f58', surface: '#0d1117', areaOpacity: 0.85 },
 };
 
 const SERIES = [
@@ -42,14 +44,24 @@ function spread(ys, gap, lo, hi) {
   return res;
 }
 
+export const CHART_KINDS = ['line', 'area'];
+
+// Smallest band height, in px at the latest point, that gets a label inside
+// the stacked area chart's right margin.
+const MIN_LABEL_BAND = 14;
+
 // points: snapshot points ({ label, totals }), oldest first.
 // bands: optional shaded spans [{ from, to, label, tone: 'warn' | 'good' }] by point index.
-export function growthChartSvg(points, theme = 'light', { width = 720, height = 220, bands = [] } = {}) {
+// kind: "line" (one line per category) or "area" (stacked, so the top edge is the total).
+export function growthChartSvg(points, theme = 'light', { width = 720, height = 220, bands = [], kind = 'line' } = {}) {
   const t = THEMES[theme] || THEMES.light;
   const n = points.length;
+  const area = kind === 'area';
   const L = 44; const R = 120; const T = 34; const B = 28;
   const values = SERIES.map((s) => points.map((p) => s.pick(p.totals)));
-  const max = Math.max(1, ...values.flat());
+  // Stacked tops: source, source + tests, source + tests + docs + config.
+  const stacked = values.map((_, i) => points.map((__, j) => values.slice(0, i + 1).reduce((sum, v) => sum + v[j], 0)));
+  const max = Math.max(1, ...(area ? stacked[stacked.length - 1] : values.flat()));
   const step = niceStep(max);
   const top = Math.ceil(max / step) * step;
   const x = (i) => (n === 1 ? L + (width - L - R) / 2 : L + (i * (width - L - R)) / (n - 1));
@@ -61,13 +73,23 @@ export function growthChartSvg(points, theme = 'light', { width = 720, height = 
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" ${FONT}>`);
   out.push(`<title>Code size over time. ${esc(points.map((p) => `${shortLabel(p.label)}: ${p.totals.total} lines`).join('; '))}</title>`);
 
+  // The area chart labels each band at its right end instead of a legend,
+  // when every band with lines in it is tall enough to hold its label.
+  const xEnd = (i) => (n === 1 ? x(0) + 20 : x(i));
+  const bandHeights = values.map((v) => (v[n - 1] * (height - T - B)) / top);
+  const labelled = area && values.every((v, i) => v[n - 1] === 0 || bandHeights[i] >= MIN_LABEL_BAND);
+
   // Legend, one row above the plot.
-  let lx = L;
-  SERIES.forEach((s, i) => {
-    out.push(`<rect x="${lx}" y="8" width="12" height="3" rx="1.5" fill="${t.series[i]}"/>`);
-    out.push(`<text x="${lx + 17}" y="13" font-size="12" fill="${t.muted}">${s.label}</text>`);
-    lx += 17 + s.label.length * 7 + 18;
-  });
+  if (!labelled) {
+    let lx = L;
+    SERIES.forEach((s, i) => {
+      out.push(area
+        ? `<rect x="${lx}" y="6" width="12" height="8" rx="1.5" fill="${t.series[i]}" fill-opacity="${t.areaOpacity}"/>`
+        : `<rect x="${lx}" y="8" width="12" height="3" rx="1.5" fill="${t.series[i]}"/>`);
+      out.push(`<text x="${lx + 17}" y="13" font-size="12" fill="${t.muted}">${s.label}</text>`);
+      lx += 17 + s.label.length * 7 + 18;
+    });
+  }
   // Headline on the same row: total now and change over the window.
   const pct = n > 1 && totals[0] ? ` · ${fmtPct(pctChange(totals[0], totals[n - 1]))} since ${esc(shortLabel(first.label))}` : '';
   out.push(`<text x="${width - 4}" y="13" font-size="12" fill="${t.muted}" text-anchor="end"><tspan fill="${t.text}" font-weight="600">${fmtNum(last.totals.total)} lines</tspan>${pct}</text>`);
@@ -94,6 +116,31 @@ export function growthChartSvg(points, theme = 'light', { width = 720, height = 
   for (const i of [...new Set(xl)]) {
     const anchor = n > 1 && i === 0 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle';
     out.push(`<text x="${r1(x(i))}" y="${height - 8}" font-size="11" fill="${t.muted}" text-anchor="${anchor}">${esc(shortLabel(points[i].label))}</text>`);
+  }
+
+  if (area) {
+    // Stacked bands, bottom up, then a 2px surface-colored gap along each
+    // inner edge so neighbouring bands stay apart.
+    const xs = n === 1 ? [x(0) - 20, x(0) + 20] : points.map((_, j) => x(j));
+    const at = (vals) => (n === 1 ? [vals[0], vals[0]] : vals);
+    const path = (vals) => at(vals).map((v, j) => `${r1(xs[j])},${r1(y(v))}`);
+    stacked.forEach((top, i) => {
+      const base = i ? stacked[i - 1] : points.map(() => 0);
+      const poly = [...path(top), ...path(base).reverse()];
+      out.push(`<polygon points="${poly.join(' ')}" fill="${t.series[i]}" fill-opacity="${t.areaOpacity}"/>`);
+    });
+    stacked.slice(0, -1).forEach((top) => {
+      out.push(`<polyline points="${path(top).join(' ')}" fill="none" stroke="${t.surface}" stroke-width="2" stroke-linejoin="round"/>`);
+    });
+    if (labelled) {
+      const mids = stacked.map((top, i) => y(((i ? stacked[i - 1][n - 1] : 0) + top[n - 1]) / 2));
+      values.forEach((v, i) => {
+        if (v[n - 1] === 0) return;
+        out.push(`<text x="${r1(xEnd(n - 1) + 10)}" y="${r1(mids[i] + 4)}" font-size="12" fill="${t.text}">${SERIES[i].label} <tspan fill="${t.muted}">${fmtNum(v[n - 1])}</tspan></text>`);
+      });
+    }
+    out.push('</svg>', '');
+    return out.join('\n');
   }
 
   // Lines (2px) with a dot on the latest point.
