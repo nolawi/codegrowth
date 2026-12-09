@@ -87,7 +87,7 @@ export function parseSemver(name) {
   return [Number(m[1]), Number(m[2]), Number(m[3] || 0), m[4] || null];
 }
 
-function compareSemver(a, b) {
+export function compareSemver(a, b) {
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
   if (a[3] === b[3]) return 0;
   if (a[3] === null) return 1; // release sorts after its prereleases

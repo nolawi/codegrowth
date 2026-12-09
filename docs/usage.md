@@ -222,6 +222,12 @@ jobs:
 { "alerts": { "disable": ["tests-outpace-source"] } }
 ```
 
+**Size per version (libraries).** Report growth since the last release tag in the README headline, `check` and the PR comment, for example "+1.2k lines (+8%) since v1.4.0":
+
+```json
+{ "compareTo": "last-release" }
+```
+
 **Don't count some paths.** This uses gitignore-style globs:
 
 ```json

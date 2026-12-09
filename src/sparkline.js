@@ -53,7 +53,8 @@ const MIN_LABEL_BAND = 14;
 // points: snapshot points ({ label, totals }), oldest first.
 // bands: optional shaded spans [{ from, to, label, tone: 'warn' | 'good' }] by point index.
 // kind: "line" (one line per category) or "area" (stacked, so the top edge is the total).
-export function growthChartSvg(points, theme = 'light', { width = 720, height = 220, bands = [], kind = 'line' } = {}) {
+// since: { label, pct } to show the change since a release instead of since the first point.
+export function growthChartSvg(points, theme = 'light', { width = 720, height = 220, bands = [], kind = 'line', since = null } = {}) {
   const t = THEMES[theme] || THEMES.light;
   const n = points.length;
   const area = kind === 'area';
@@ -91,7 +92,9 @@ export function growthChartSvg(points, theme = 'light', { width = 720, height = 
     });
   }
   // Headline on the same row: total now and change over the window.
-  const pct = n > 1 && totals[0] ? ` · ${fmtPct(pctChange(totals[0], totals[n - 1]))} since ${esc(shortLabel(first.label))}` : '';
+  const pct = since
+    ? ` · ${fmtPct(since.pct)} since ${esc(since.label)}`
+    : n > 1 && totals[0] ? ` · ${fmtPct(pctChange(totals[0], totals[n - 1]))} since ${esc(shortLabel(first.label))}` : '';
   out.push(`<text x="${width - 4}" y="13" font-size="12" fill="${t.muted}" text-anchor="end"><tspan fill="${t.text}" font-weight="600">${fmtNum(last.totals.total)} lines</tspan>${pct}</text>`);
 
   // Shaded spans, e.g. "agent-heavy weeks", drawn under the grid and lines.

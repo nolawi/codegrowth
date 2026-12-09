@@ -11,6 +11,7 @@ import { pruneReport } from './prune.js';
 import { diffCommits, diffMarkdown } from './diff.js';
 import { repoRoot } from './git.js';
 import { relative } from 'node:path';
+import { growthSinceRelease, sinceReleaseText } from './since-release.js';
 import { fmtNum, fmtPct, pctChange, textTable, sparkText } from './format.js';
 
 const HELP = `codegrowth - notice when your codebase grows too fast, and prune it
@@ -265,7 +266,8 @@ const commands = {
     const root = repoRoot(cwd);
     warnShallow(snap, io);
     const notes = config.readme.alerts ? computeAlerts(snap, config.alerts).slice(0, 1).map((a) => `⚠️ ${a.message}`) : [];
-    const res = writeReadme(root, snap, config, { file: opts.file, svg: opts.svg, chart: opts.chart, check: opts.check, notes });
+    const sinceRelease = config.compareTo === 'last-release' ? growthSinceRelease(root, config) : null;
+    const res = writeReadme(root, snap, config, { file: opts.file, svg: opts.svg, chart: opts.chart, check: opts.check, notes, sinceRelease });
     const names = res.changed.map((f) => relative(root, f).split('\\').join('/'));
     if (opts.check) {
       if (names.length) { out(io, `out of date: ${names.join(', ')} (run: codegrowth readme)`); return 1; }
@@ -277,10 +279,18 @@ const commands = {
   },
 
   async check(argv, io) {
-    const { snap, config, opts } = takeSnapshot(argv, io, { fail: 'boolean' });
+    const { snap, config, opts, cwd } = takeSnapshot(argv, io, { fail: 'boolean' });
     const alerts = computeAlerts(snap, config.alerts);
-    if (opts.json) out(io, JSON.stringify({ alerts: alerts.map(({ id, message, data }) => ({ id, message, data })) }, null, 2));
-    else out(io, formatAlerts(alerts));
+    const release = config.compareTo === 'last-release';
+    const sinceRelease = release ? growthSinceRelease(repoRoot(cwd), config) : null;
+    if (opts.json) {
+      const json = { alerts: alerts.map(({ id, message, data }) => ({ id, message, data })) };
+      if (release) json.sinceRelease = sinceRelease;
+      out(io, JSON.stringify(json, null, 2));
+    } else {
+      if (release) out(io, sinceRelease ? `Code size: ${fmtNum(sinceRelease.after)} lines, ${sinceReleaseText(sinceRelease)}.` : 'compareTo is "last-release", but no release tags are reachable from HEAD yet.');
+      out(io, formatAlerts(alerts));
+    }
     return opts.fail && alerts.length ? 1 : 0;
   },
 
@@ -298,8 +308,10 @@ const commands = {
     const config = loadConfig(cwd, opts.config);
     const d = diffCommits(repoRoot(cwd), config, positional[0], positional[1] || 'HEAD');
     const over = Boolean(opts.threshold) && d.delta.total >= opts.threshold;
-    if (opts.json) out(io, JSON.stringify({ ...d, threshold: opts.threshold ?? null, over }, null, 2));
-    else if (opts.markdown) out(io, diffMarkdown(d, { threshold: opts.threshold }));
+    const release = config.compareTo === 'last-release';
+    const sinceRelease = release ? growthSinceRelease(repoRoot(cwd), config, positional[1] || 'HEAD') : null;
+    if (opts.json) out(io, JSON.stringify({ ...d, threshold: opts.threshold ?? null, over, ...(release ? { sinceRelease } : {}) }, null, 2));
+    else if (opts.markdown) out(io, diffMarkdown(d, { threshold: opts.threshold, sinceRelease }));
     else {
       const rows = ['source', 'tests', 'docs', 'config', 'total'].map((c) => [c, fmtNum(d.before[c]), fmtNum(d.after[c]), (d.delta[c] > 0 ? '+' : '') + fmtNum(d.delta[c])]);
       out(io, `${textTable(['', 'before', 'after', 'change'], rows)}\n\n+${fmtNum(d.added)} / -${fmtNum(d.removed)} lines in ${d.files.length} files`);

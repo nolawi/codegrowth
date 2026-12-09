@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - `readme.chart: "area"` and `codegrowth readme --chart area`: a stacked area chart, so the top edge is the total and each band shows the mix of source, tests and docs + config. Bands are separated by a 2 px gap in the page color and labelled at their right end, with a legend only when a band is too thin to label. The line chart stays the default (#68).
+- `"compareTo": "last-release"`: the README headline and chart, `check` and the PR comment report growth since the newest release tag ("+1.2k lines (+8%) since v1.4.0") instead of since the first point. `check --json` and `diff --json` add `sinceRelease`. Version-looking tags count as releases, so a moving tag like `stable` is skipped (#100).
 
 ### Fixed
 

@@ -70,7 +70,7 @@ export function diffCommits(root, config, baseRev, headRev = 'HEAD') {
 
 export const PR_MARKER = '<!-- codegrowth:pr -->';
 
-export function diffMarkdown(d, { threshold = 0, top = 5 } = {}) {
+export function diffMarkdown(d, { threshold = 0, top = 5, sinceRelease = null } = {}) {
   const over = threshold && d.delta.total >= threshold;
   const head = over
     ? `**codegrowth:** this PR grows the code by **${fmtSigned(d.delta.total)} lines** (${fmtPct(pctChange(d.before.total, d.after.total))}), over the ${fmtNum(threshold)}-line threshold.`
@@ -82,6 +82,9 @@ export function diffMarkdown(d, { threshold = 0, top = 5 } = {}) {
   const grown = d.files.filter((f) => f.delta > 0).slice(0, top);
   if (grown.length) {
     lines.push('', 'Biggest additions: ' + grown.map((f) => `\`${f.path}\` ${fmtSigned(f.delta)}${f.isNew ? ' (new)' : ''}`).join(', '));
+  }
+  if (sinceRelease && !sinceRelease.atHead) {
+    lines.push('', `Since ${sinceRelease.tag}, with this PR: ${fmtNum(sinceRelease.before)} → ${fmtNum(sinceRelease.after)} lines (${fmtSigned(sinceRelease.delta)}, ${fmtPct(sinceRelease.pct)}).`);
   }
   const dDeps = d.depsAfter - d.depsBefore;
   if (dDeps) lines.push('', `Dependencies: ${d.depsBefore} → ${d.depsAfter} (${fmtSigned(dDeps)}).`);
