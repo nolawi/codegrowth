@@ -15,16 +15,46 @@ permissions:
 
 jobs:
   readme:
-    if: github.event_name != 'pull_request'
+    # Skip the push that merges a refresh PR, so a refresh never starts another.
+    if: >-
+      github.event_name != 'pull_request' &&
+      !contains(github.event.head_commit.message, 'codegrowth/readme-refresh')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./
+        id: refresh
         with:
           mode: readme
-          commit: true
+      # main requires CI to pass, so the refresh goes through a pull request
+      # that merges itself once CI is green.
+      - name: Open a pull request with the refresh
+        if: steps.refresh.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: codegrowth/readme-refresh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add -A
+          git commit -m "docs: refresh codegrowth block"
+          git push -f origin "$BRANCH"
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')" ]; then
+            gh pr create --head "$BRANCH" --base main \
+              --title "docs: refresh codegrowth block" \
+              --body "Automatic refresh of the codegrowth block in the README. Merges itself once CI passes."
+          fi
+          gh pr merge "$BRANCH" --auto --merge || echo "::warning::Could not turn on auto-merge for the refresh PR."
+          # Pushes made with the workflow token don't start other workflows,
+          # so start CI on the branch by hand. Its checks count for the PR.
+          gh workflow run ci.yml --ref "$BRANCH"
 
   pr:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
