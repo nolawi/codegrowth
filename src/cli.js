@@ -62,6 +62,17 @@ Common options:
   -c, --config <file>  Use this config file instead of ${CONFIG_FILE}
 `;
 
+function commandHelp(name) {
+  const [overview, common] = HELP.split('\nCommon options:\n');
+  const lines = overview.trimEnd().split('\n');
+  const start = lines.findIndex((line) => /^ {2}(\S+)/.exec(line)?.[1] === name);
+  if (start === -1) return HELP;
+  const end = lines.findIndex((line, index) => index > start && /^ {2}\S/.test(line));
+  const [usage] = lines[start].trim().match(/^\S+(?: (?:<[^>]+>|\[<[^>]+>\]))*/);
+  const command = lines.slice(start, end === -1 ? lines.length : end).join('\n');
+  return `Usage: codegrowth ${usage} [options]\n\n${command}\n\nCommon options:\n${common}`;
+}
+
 // Parses "--flag value", "--flag=value", "-f value" and boolean "--flag".
 // `spec` maps option names (and short aliases) to "string" | "boolean" | "number".
 export function parseArgs(argv, spec) {
@@ -369,8 +380,8 @@ const commands = {
     return 0;
   },
 
-  async help(_argv, io) {
-    out(io, HELP);
+  async help([name], io) {
+    out(io, name ? commandHelp(name) : HELP);
     return 0;
   },
 
@@ -386,13 +397,14 @@ export function registerCommand(name, fn) {
 
 export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr, cwd: process.cwd() }) {
   const [cmd = 'help', ...rest] = argv;
-  if (cmd === '--help' || cmd === '-h') return commands.help(rest, io);
+  if (cmd === '--help' || cmd === '-h') return commands.help([], io);
+  if (cmd === 'help') return commands.help(rest, io);
   if (cmd === '--version' || cmd === '-v') return commands.version(rest, io);
   const fn = commands[cmd];
   if (!fn) {
     io.stderr.write(`codegrowth: unknown command "${cmd}"\n\n${HELP}`);
     return 2;
   }
-  if (rest.includes('--help') || rest.includes('-h')) return commands.help(rest, io);
+  if (rest.includes('--help') || rest.includes('-h')) return commands.help([cmd], io);
   return fn(rest, io);
 }
