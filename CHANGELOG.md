@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
 ### Added
 
 - Added a README troubleshooting guide for history, ignore rules, hooks, stale charts, and prune findings (#57).
@@ -117,7 +119,8 @@ First release.
 - GitHub Action: scheduled README refresh, PR growth comments and alert checks.
 - CI on macOS, Linux and Windows with Node 20, 22 and 24.
 
-[Unreleased]: https://github.com/nolawi/codegrowth/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/nolawi/codegrowth/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/nolawi/codegrowth/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/nolawi/codegrowth/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/nolawi/codegrowth/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/nolawi/codegrowth/compare/v0.1.0...v0.2.0
