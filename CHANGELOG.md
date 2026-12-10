@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - The directory plugin's README, skills and agent no longer name a package manager, give setup steps or include web addresses, which the Claude plugin directory refuses. When the command-line tool is missing, Claude now points to the plugin's homepage. A test keeps those words out (#163).
 - Added dependency-count tests for Dart pubspecs, Pipfiles, Gemfiles, and Composer manifests (#39).
 - This repo's README refresh now opens a pull request that merges itself once CI passes, instead of pushing to `main`, because `main` requires CI to pass. The published action's `commit: true` is unchanged.
+- Added CLI tests for invalid arguments, missing Git history and configuration files, and hook diagnostics (#38).
 
 ### Fixed
 
