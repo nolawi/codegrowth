@@ -74,6 +74,26 @@ test('counts the remaining dependency manifests', () => {
     'require-dev': { 'phpunit/phpunit': '^11.0' },
   };
   assert.equal(countDeps('composer.json', JSON.stringify(composer)), 2);
+
+  const csproj = [
+    '<Project Sdk="Microsoft.NET.Sdk">',
+    '  <ItemGroup>',
+    '    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />',
+    '    <PackageReference',
+    '        Include="Serilog"',
+    '        Version="4.0.0" />',
+    '    <PackageReference Include="xunit">',
+    '      <Version>2.9.0</Version>',
+    '    </PackageReference>',
+    '    <PackageReference Update="Newtonsoft.Json" Version="13.0.4" />',
+    '    <!-- <PackageReference Include="Old.Package" Version="1.0.0" /> -->',
+    '    <ProjectReference Include="..\\Lib\\Lib.csproj" />',
+    '  </ItemGroup>',
+    '</Project>',
+  ].join('\n');
+  assert.equal(countDeps('src/App/App.csproj', csproj), 3);
+  assert.equal(countDeps('src/App/App.csproj', csproj.replaceAll('\n', '\r\n')), 3);
+  assert.equal(countDeps('src/App/App.csproj', '<Project><!-- unclosed comment'), 0);
 });
 
 test('counts top-level Dart dependencies in pubspec.yaml', () => {
