@@ -93,6 +93,23 @@ test('directory plugin manifest uses only allowed fields and matches the release
   assert.equal(plugin.version, JSON.parse(read('package.json')).version);
   assert.equal(plugin.version, JSON.parse(read('.claude-plugin/plugin.json')).version);
   assert.deepEqual(readFileSync(join(DIR, '.claude-plugin/icon.png')), readFileSync(join(ROOT, '.claude-plugin/icon.png')));
+  // The directory only allows web addresses in link fields, and refuses
+  // package manager names, install steps and addresses anywhere else.
+  const LINKS = new Set(['homepage', 'privacyPolicyUrl', 'url']);
+  const bad = /\binstall|\b(npm|npx|pnpm|yarn|pip|brew|bun)\b|https?:\/\/|\bwww\.|\b[\w-]+\.(com|org|net|io|dev|app)\b|@[\w-]+\.[a-z]{2,}|download/i;
+  (function check(obj, path) {
+    for (const [key, value] of Object.entries(obj)) {
+      const where = `plugin.json: ${path}${key}`;
+      if (value && typeof value === 'object') check(value, `${path}${key}.`);
+      else if (LINKS.has(key)) assert.match(value, /^https:\/\/\S+$/, `${where}: not an https address`);
+      else if (typeof value === 'string' && key !== 'icon') assert.ok(!bad.test(value), `${where}: ${value}`);
+    }
+  })(plugin, '');
+  assert.equal(plugin.repository, undefined, 'plugin.json: repository is a web address outside a link field; homepage covers it');
+  // The privacy policy lives on the GitHub Pages site, served from docs/.
+  const pages = 'https://nolawi.github.io/codegrowth/';
+  assert.ok(plugin.privacyPolicyUrl.startsWith(pages), 'privacyPolicyUrl: not on the Pages site');
+  assert.ok(statSync(join(ROOT, 'docs', plugin.privacyPolicyUrl.slice(pages.length))).isFile(), 'privacyPolicyUrl: page missing from docs/');
 });
 
 test('directory plugin has the same skills and agents as the full plugin', () => {

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · codegrowth</title>
+<meta name="description" content="codegrowth's privacy policy: it runs on your machine, makes no network requests, has no telemetry and collects no personal data.">
+<link rel="canonical" href="https://nolawi.github.io/codegrowth/privacy.html">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<style>
+:root { color-scheme: light dark; --bg: #f7f7f5; --text: #191919; --muted: #5f5f5f; --link: #1a6dc9; --border: #e3e3e0; --code-bg: #f1f1ee; }
+@media (prefers-color-scheme: dark) { :root { --bg: #121212; --text: #efefef; --muted: #a3a3a3; --link: #5aa2f0; --border: #2c2c2c; --code-bg: #222222; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 48px 20px 64px; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
+h2 { font-size: 1.2rem; margin: 32px 0 8px; }
+p, li { margin: 0 0 10px; }
+a { color: var(--link); text-underline-offset: 2px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.muted { color: var(--muted); }
+footer { border-top: 1px solid var(--border); margin-top: 40px; padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">← codegrowth</a></p>
+<h1>Privacy policy</h1>
+<p class="muted">Last updated December 10, 2026. Applies to the codegrowth Claude plugin (both the directory version and the full plugin), the <code>codegrowth</code> command-line tool and the codegrowth GitHub Action.</p>
+
+<h2>Short version</h2>
+<p>codegrowth runs entirely on your machine. It makes no network requests, has no telemetry or analytics, and collects, stores or shares no personal data. Nothing is sent to the codegrowth author or anyone else.</p>
+
+<h2>What codegrowth reads</h2>
+<ul>
+<li>Your repository's git history and files, to count lines of source, tests, docs, config and dependencies. Git is used read-only: codegrowth never commits, pushes or changes git state.</li>
+<li>Your <code>.codegrowth.json</code> settings file, if you have one.</li>
+</ul>
+<p>It reads no tokens, keys, passwords or other credentials.</p>
+
+<h2>What codegrowth writes</h2>
+<ul>
+<li>Files in your repository only when you ask: the README block and two chart images in <code>.codegrowth/</code>, or a <code>.codegrowth.json</code> setting.</li>
+<li>The full plugin's session warnings keep a small line-count baseline per Claude Code session in the plugin's data folder and remove it when the session ends.</li>
+<li>Only if you turn on <code>"ai": { "track": true }</code>: each session's line totals (a hashed session id, start and end time, and lines added and removed per category, with no file names or content) are kept for 90 days in <code>.git/codegrowth/sessions.json</code>, which git never commits.</li>
+</ul>
+<p>The directory version of the plugin is instructions for Claude only. It ships no code, and Claude asks before running each <code>codegrowth</code> command.</p>
+
+<h2>Your conversations with Claude</h2>
+<p>When you use codegrowth through Claude, codegrowth's output (line counts, file paths, suggestions) becomes part of your conversation. Anthropic handles that conversation under its own privacy policy. codegrowth itself receives none of it.</p>
+
+<h2>GitHub Action</h2>
+<p>The GitHub Action runs in your own workflow and uses only the token you pass it, to post a pull request comment or refresh your README. It sends nothing elsewhere.</p>
+
+<h2>Changes and contact</h2>
+<p>Changes to this policy are recorded in the repository's history and changelog. Questions or concerns: open an issue at <a href="https://github.com/nolawi/codegrowth/issues">github.com/nolawi/codegrowth/issues</a>. To report a security problem, see <a href="https://github.com/nolawi/codegrowth/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+
+<footer class="muted">codegrowth · MIT license · <a href="https://github.com/nolawi/codegrowth">GitHub</a></footer>
+</main>
+</body>
+</html>
