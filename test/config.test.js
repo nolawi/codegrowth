@@ -48,8 +48,47 @@ test('invalid config is reported clearly', () => {
     assert.throws(() => loadConfig(dir), /"readme.chart" must be "line" or "area"/);
     writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ readme: { chart: 'area' } }));
     assert.equal(loadConfig(dir).readme.chart, 'area');
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ session: { enabled: 'no' } }));
+    assert.throws(() => loadConfig(dir), /"session\.enabled" must be true or false/);
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ session: { maxLines: 'lots' } }));
+    assert.throws(() => loadConfig(dir), /"session\.maxLines" must be a whole number of 1 or more/);
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ readme: { rows: -3 } }));
+    assert.throws(() => loadConfig(dir), /"readme\.rows" must be a whole number of 1 or more/);
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ readme: { sparkline: 'yes' } }));
+    assert.throws(() => loadConfig(dir), /"readme\.sparkline" must be true or false/);
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ readme: { alerts: 1 } }));
+    assert.throws(() => loadConfig(dir), /"readme\.alerts" must be true or false/);
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ maxFileBytes: 0 }));
+    assert.throws(() => loadConfig(dir), /"maxFileBytes" must be a positive number/);
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ ignore: ['dist/', 42] }));
+    assert.throws(() => loadConfig(dir), /"ignore" entries must be strings/);
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ poinst: 10 }));
+    assert.throws(() => loadConfig(dir), /unknown option "poinst" \(did you mean "points"\?\)/);
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({ completelyBogusKey: true }));
+    assert.throws(() => loadConfig(dir), /unknown option "completelyBogusKey"/);
     writeFileSync(join(dir, '.codegrowth.json'), '{ nope');
     assert.throws(() => loadConfig(dir), /could not read/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('codegrowth config fails and reports all config problems together', async () => {
+  const dir = tmp();
+  try {
+    writeFileSync(join(dir, '.codegrowth.json'), JSON.stringify({
+      poinst: 10,
+      session: { maxLines: 'lots', enabled: 'no' },
+      readme: { rows: -3 },
+    }));
+    await assert.rejects(
+      () => run(['config'], dir),
+      (err) => {
+        assert.match(err.message, /unknown option "poinst"/);
+        assert.match(err.message, /"session\.enabled" must be true or false/);
+        assert.match(err.message, /"session\.maxLines" must be a whole number of 1 or more/);
+        assert.match(err.message, /"readme\.rows" must be a whole number of 1 or more/);
+        return true;
+      },
+    );
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
