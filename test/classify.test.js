@@ -61,3 +61,35 @@ test('countDeps across ecosystems', () => {
   assert.equal(countDeps('pyproject.toml', '[tool.poetry.dependencies]\npython = "^3.11"\nflask = "^3"\n'), 1);
   assert.equal(countDeps('package.json', '{ broken'), 0);
 });
+
+test('counts the remaining dependency manifests', () => {
+  const pipfile = '[packages]\nhttpx = "*"\n[dev-packages]\npytest = "*"\n[requires]\npython_version = "3.13"\n';
+  assert.equal(countDeps('Pipfile', pipfile), 2);
+
+  const gemfile = 'source "https://rubygems.org"\ngem "rack"\ngroup :test do\n  gem "rspec"\nend\n';
+  assert.equal(countDeps('Gemfile', gemfile), 2);
+
+  const composer = {
+    require: { php: '^8.2', 'ext-json': '*', 'psr/log': '^3.0' },
+    'require-dev': { 'phpunit/phpunit': '^11.0' },
+  };
+  assert.equal(countDeps('composer.json', JSON.stringify(composer)), 2);
+});
+
+test('counts top-level Dart dependencies in pubspec.yaml', () => {
+  const pubspec = [
+    'name: example',
+    'dependencies:',
+    '  flutter:',
+    '    sdk: flutter',
+    '  http: ^1.0.0',
+    'dev_dependencies:',
+    '  flutter_test:',
+    '    sdk: flutter',
+    'flutter:',
+    '  uses-material-design: true',
+  ].join('\n');
+  assert.equal(countDeps('apps/example/pubspec.yaml', pubspec), 3);
+  assert.equal(countDeps('apps/example/pubspec.yaml', pubspec.replaceAll('\n', '\r\n')), 3);
+  assert.equal(countDeps('pubspec.lock', pubspec), 0);
+});
