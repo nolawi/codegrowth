@@ -249,6 +249,14 @@ jobs:
 
 codegrowth reads each file straight from git (`git ls-tree` and `git cat-file`), so it never checks anything out or touches your working tree. It skips binary files, files over 1 MB, files marked `@generated` or `DO NOT EDIT`, lock files, and common vendored and build directories. Its own README block isn't counted, so writing the block doesn't change the numbers.
 
+## Troubleshooting
+
+- **History starts too recently.** Run `git rev-parse --is-shallow-repository` to check the clone. If it prints `true`, run `git fetch --unshallow` locally. In GitHub Actions, set `fetch-depth: 0` on the checkout step as shown in the [workflow example](#github-action).
+- **Project-specific generated files are counted.** Add their paths to `ignore` in [.codegrowth.json](#configuration), for example `"ignore": ["src/generated/"]`. This is useful for project-specific output that the built-in filters do not recognize.
+- **Claude Code session hooks are quiet.** Check that `node --version` works in the terminal that starts Claude Code and reports Node 20 or newer. In Claude Code, use `/hooks` to check that the plugin's hooks are loaded, then check the session warning settings in [the plugin section](#the-claude-code-plugin).
+- **`readme --check` reports stale files after a commit.** Relative history points can change as time passes, and a new commit can also change the snapshot. Run `npx codegrowth readme`, review the generated changes, and commit them. [Issue #31](https://github.com/nolawi/codegrowth/issues/31) tracks the relative-label behavior.
+- **`prune` flags something that is used.** Keep it and [report a false positive](https://github.com/nolawi/codegrowth/issues/new?template=false_positive.yml) with the flagged path or dependency and how the project uses it.
+
 ## Contributing
 
 Issues and pull requests are welcome, and reports of `prune` flagging something that is actually used are especially useful. Look for [good first issues](https://github.com/nolawi/codegrowth/labels/good%20first%20issue), and see [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and the [changelog](CHANGELOG.md).
