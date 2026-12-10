@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Added a README troubleshooting guide for history, ignore rules, hooks, stale charts, and prune findings (#57).
 - `readme.chart: "area"` and `codegrowth readme --chart area`: a stacked area chart, so the top edge is the total and each band shows the mix of source, tests and docs + config. Bands are separated by a 2 px gap in the page color and labelled at their right end, with a legend only when a band is too thin to label. The line chart stays the default (#68).
 - Unusual points: any point whose growth or drop is more than `alerts.unusualFactor` (default 3) times the repo's median pace, and at least `alerts.minLines`, gets a ▲ or ▼ with its factor on the README chart, and `check` reports it as `unusual-growth` with a one-line reason, for example "+3k lines from w2 to w3, 15x the usual pace". Releases, weeks and months are compared per interval, relative points per day. The latest point is left out when `above-baseline` already reports it (#79).
 - `codegrowth ai`: how much of the last week's growth came from Claude Code sessions and from commits with a `Co-Authored-By: Claude` trailer, for example "Claude Code sessions added +2.1k lines this week, 60% of the +3.5k net growth". Session tracking is opt-in with `"ai": { "track": true }`: the session hooks then keep each session's line totals (no file names or content) for 90 days in `.git/codegrowth/sessions.json`, and `snapshot` adds the same line. `ai.days` and `--days` set the window. Tracking works with session warnings turned off (#78).
@@ -13,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The directory plugin's README, skills and agent no longer name a package manager, give setup steps or include web addresses, which the Claude plugin directory refuses. When the command-line tool is missing, Claude now points to the plugin's homepage. A test keeps those words out (#163).
 - Added dependency-count tests for Dart pubspecs, Pipfiles, Gemfiles, and Composer manifests (#39).
 - This repo's README refresh now opens a pull request that merges itself once CI passes, instead of pushing to `main`, because `main` requires CI to pass. The published action's `commit: true` is unchanged.
 

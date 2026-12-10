@@ -8,24 +8,22 @@ allowed-tools: Read, Grep, Glob, LS
 
 This skill uses the `codegrowth` command-line tool. Run it from the repository root as `codegrowth <command> [options]`.
 
-Arguments from the user: `$ARGUMENTS`
-
 ## Before you start
 
 This needs a shell, a local git repository, and the `codegrowth` command. That means Claude Code, or Cowork with a folder connected. If there is no shell or no repository here (for example, a chat with no folder), don't try to work around it: tell the user in one line that codegrowth measures a local git repo, and that they can use it in Claude Code inside their project. If the tool says `not a git repository`, ask which folder holds their repo.
 
 Check that the tool is there with `codegrowth --version`. If the command isn't found, stop and tell the user in two lines:
 
-- codegrowth needs its command-line tool, which comes from npm: https://www.npmjs.com/package/codegrowth (it needs Node 20 or newer, from https://nodejs.org/).
-- Once it's installed, they can ask again.
+- codegrowth needs its command-line tool, which isn't on this machine yet. The plugin's homepage explains how to get it, and it needs Node 20 or newer.
+- Once the tool is set up, they can ask again.
 
-Don't install it yourself and don't try other ways to run it. If it prints `codegrowth needs Node 20 or newer`, tell the user that, with the nodejs.org link, and stop.
+Don't set it up yourself and don't try other ways to run it. If it prints `codegrowth needs Node 20 or newer`, tell the user that and stop.
 
 ## Steps
 
 1. Run `codegrowth snapshot --json` with any `--by` / `--points` options the user gave. It reads git history only (no checkout) and returns lines per category at up to 8 points. Its `readme` field says whether the README already has a codegrowth block (`block: "present" | "missing"`), and whether to offer one (`offer`).
 2. Run `codegrowth check --json` with the same options to get growth alerts.
-   If the JSON has `"shallow": true`, the clone's history is cut off (common in cloud sessions and CI). Say so in one line, suggest `git fetch --unshallow`, and offer to run it before reporting numbers.
+   If the JSON has `"shallow": true`, the clone's history is cut off (common in cloud sessions and CI). Say so in one line, and offer to fetch the full git history before reporting numbers.
 3. Report back briefly:
    - one line with the current size and the change over the window
    - which category grew fastest (for example, tests growing much faster than source)
