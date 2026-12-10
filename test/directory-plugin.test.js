@@ -59,6 +59,32 @@ test('directory plugin text has no launchers, plugin-root paths or download-and-
   }
 });
 
+// The directory's policy check refuses plugin text with install steps,
+// package manager names, web addresses, variables, hook names, agent file
+// names or HTML character codes (it matches words, so it flags harmless text
+// too). Only the top-level README, changelog and license, and link fields in
+// plugin.json, may have them. This keeps the Markdown files clear of them.
+test('directory plugin Markdown has no install steps, package managers, web addresses or variables', () => {
+  const rules = [
+    [/\binstall/i, 'install'],
+    [/\b(npm|npx|pnpm|yarn|pip|pipx|brew|cargo|gem|bun|uvx?)\b/i, 'package manager'],
+    [/https?:\/\/|\bwww\.|\b[\w-]+\.(com|org|net|io|dev|app|ai|co|sh)\b/i, 'web address'],
+    [/[\w.+-]+@[\w-]+\.[a-z]{2,}/i, 'email address'],
+    [/\$\{?[A-Za-z_][\w.]*\}?/, 'variable'],
+    [/\b(SessionStart|SessionEnd|PreToolUse|PostToolUse|UserPromptSubmit|SubagentStop|PreCompact)\b/, 'hook name'],
+    [/\b(CLAUDE|AGENTS)\.md\b|\.mcp\.json|--allowedTools|--dangerously/i, 'agent file or option'],
+    [/&#?\w+;/, 'character code'],
+    [/\]\([^)]*\s[^)]*\)/, 'link target with a space'],
+  ];
+  for (const f of files.filter((f) => f.endsWith('.md'))) {
+    const lines = read(`directory-plugin/${f}`).split('\n');
+    for (const [re, what] of rules) {
+      const hit = lines.find((l) => re.test(l));
+      assert.equal(hit, undefined, `${f}: ${what}: ${hit}`);
+    }
+  }
+});
+
 test('directory plugin manifest uses only allowed fields and matches the release version', () => {
   const plugin = JSON.parse(read('directory-plugin/.claude-plugin/plugin.json'));
   const allowed = new Set(['name', 'displayName', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords', 'privacyPolicyUrl', 'icon', 'categories', 'tags', 'contributors']);
