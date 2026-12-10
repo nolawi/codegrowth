@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { main } from '../src/cli.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const DOCS = ['README.md', 'docs/usage.md', ...readdirSync(join(root, 'docs/examples')).map((f) => `docs/examples/${f}`)];
+const DOCS = ['README.md', 'docs/usage.md', 'docs/cli.md', ...readdirSync(join(root, 'docs/examples')).map((f) => `docs/examples/${f}`)];
 
 async function helpText() {
   let text = '';
@@ -40,6 +40,21 @@ test('every command and flag in the docs exists in --help', async () => {
     }
   }
   assert.ok(checked >= 20, `only found ${checked} commands in the docs`);
+});
+
+test('the CLI reference includes all commands and options from help', async () => {
+  const help = await helpText();
+  const reference = readFileSync(join(root, 'docs/cli.md'), 'utf8');
+  const flags = /(?<![\w-])(--?[a-zA-Z][-a-zA-Z]*)/g;
+  const commandNames = [...help.matchAll(/^ {2}([a-z]+)\b/gm)].map((match) => match[1]);
+  const examples = new Set(commandsIn(reference).map(({ cmd }) => cmd));
+  for (const name of commandNames) {
+    assert.ok(examples.has(name), 'CLI reference is missing an example for ' + name);
+  }
+  const documentedFlags = new Set([...reference.matchAll(flags)].map((match) => match[1]));
+  for (const [, flag] of help.matchAll(flags)) {
+    assert.ok(documentedFlags.has(flag), 'CLI reference is missing ' + flag);
+  }
 });
 
 test('docs links between the usage guide and examples resolve', () => {
