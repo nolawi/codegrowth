@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `codegrowth help <command>` and `codegrowth <command> --help` now show that command’s usage and options (#149).
+
 ### Changed
 
 - **Release** now publishes to npm in the same run, so a release is one click. It skips the publish when npm already has that version, and **Publish to npm** stays for retries from a release tag (#174).
