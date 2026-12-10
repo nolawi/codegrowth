@@ -180,7 +180,7 @@ jobs:
 | `changed` | `readme` mode: `true` when the block or the charts changed |
 | `lines` | `pr` mode: the net lines the PR adds |
 
-`fetch-depth: 0` matters, because a shallow checkout has no history to measure. To pin a version, use `nolawi/codegrowth@v0.2.2` instead of `@main`.
+`fetch-depth: 0` matters, because a shallow checkout has no history to measure. To pin a version, use `nolawi/codegrowth@v0.3.0` instead of `@main`.
 
 ## The README block
 

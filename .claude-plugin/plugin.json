@@ -1,7 +1,7 @@
 {
   "name": "codegrowth",
   "displayName": "codegrowth",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Add a code growth chart to your README, and notice when AI coding grows your codebase too fast: size history by source/tests/docs/deps, growth alerts, prune suggestions, and a warning when a session adds too many lines.",
   "author": {
     "name": "nolawi",

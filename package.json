@@ -1,6 +1,6 @@
 {
   "name": "codegrowth",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Add a code growth chart to your README, and see how fast your codebase is growing and what you could cut. Claude Code plugin, CLI and GitHub Action.",
   "type": "module",
   "bin": {
