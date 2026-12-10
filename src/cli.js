@@ -53,6 +53,7 @@ Commands:
   hook <event>         Claude Code hook entry point (session-start, stop, session-end);
                          reads the hook's JSON on stdin
   init                 Write a starter ${CONFIG_FILE}
+                         --force                    overwrite the existing configuration
   config               Print the resolved configuration
   help                 Show this help
   version              Print the version
