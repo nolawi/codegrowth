@@ -11,6 +11,7 @@ const MANIFESTS = [
   [/(^|\/)Gemfile$/, (t) => (t.match(/^\s*gem\s+['"]/gm) || []).length],
   [/(^|\/)composer\.json$/, (t) => countJsonKeys(t, ['require', 'require-dev'], (k) => k !== 'php' && !k.startsWith('ext-'))],
   [/(^|\/)pubspec\.yaml$/, countPubspec],
+  [/\.csproj$/, countCsproj],
 ];
 
 export function isManifest(path) {
@@ -99,4 +100,10 @@ function countPubspec(text) {
     else if (inSection && /^ {2}[A-Za-z0-9_]+:/.test(raw)) n++;
   }
   return n;
+}
+
+function countCsproj(text) {
+  // <PackageReference Include="..."> elements; Update="..." only changes one that is already there.
+  const live = text.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+  return (live.match(/<PackageReference\b[^>]*?\bInclude\s*=/gi) || []).length;
 }
