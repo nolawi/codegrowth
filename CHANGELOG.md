@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - `codegrowth ai`: how much of the last week's growth came from Claude Code sessions and from commits with a `Co-Authored-By: Claude` trailer, for example "Claude Code sessions added +2.1k lines this week, 60% of the +3.5k net growth". Session tracking is opt-in with `"ai": { "track": true }`: the session hooks then keep each session's line totals (no file names or content) for 90 days in `.git/codegrowth/sessions.json`, and `snapshot` adds the same line. `ai.days` and `--days` set the window. Tracking works with session warnings turned off (#78).
 - `"compareTo": "last-release"`: the README headline and chart, `check` and the PR comment report growth since the newest release tag ("+1.2k lines (+8%) since v1.4.0") instead of since the first point. `check --json` and `diff --json` add `sinceRelease`. Version-looking tags count as releases, so a moving tag like `stable` is skipped (#100).
 
+### Changed
+
+- This repo's README refresh now opens a pull request that merges itself once CI passes, instead of pushing to `main`, because `main` requires CI to pass. The published action's `commit: true` is unchanged.
+
 ### Fixed
 
 - Reject `--points` values outside the whole-number range of 2 to 52 (#147).
