@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Report unknown top-level keys (with typo hints) and validate `session.enabled`, `session.maxLines`, `readme.rows`, `readme.sparkline`, `readme.alerts`, `maxFileBytes`, and `ignore` string entries in `.codegrowth.json` (#162).
 - Reject `--points` values outside the whole-number range of 2 to 52 (#147).
 
 ## [0.2.2] - 2026-12-09

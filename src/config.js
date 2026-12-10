@@ -107,12 +107,49 @@ export function merge(base, over) {
   return out;
 }
 
+function editDistance(a, b) {
+  const dp = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = i - 1;
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const next = dp[j];
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = next;
+    }
+  }
+  return dp[b.length];
+}
+
+function suggestKey(key, validKeys) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const candidate of validKeys) {
+    const dist = editDistance(key.toLowerCase(), candidate.toLowerCase());
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = candidate;
+    }
+  }
+  return best && bestDist <= Math.max(2, Math.floor(best.length / 2)) ? best : null;
+}
+
 function validate(c) {
   const problems = [];
+  const validTopKeys = Object.keys(DEFAULT_CONFIG);
+  for (const k of Object.keys(c)) {
+    if (k.startsWith('$')) continue;
+    if (!Object.hasOwn(DEFAULT_CONFIG, k)) {
+      const hint = suggestKey(k, validTopKeys);
+      problems.push(hint ? `unknown option "${k}" (did you mean "${hint}"?)` : `unknown option "${k}"`);
+    }
+  }
   if (!Number.isInteger(c.points) || c.points < 2 || c.points > 52) problems.push('"points" must be an integer from 2 to 52');
   if (!['auto', 'ago', 'day', 'tag', 'week', 'month', 'commit'].includes(c.by)) problems.push('"by" must be one of auto, ago, day, tag, week, month, commit');
   if (!['previous', 'last-release'].includes(c.compareTo)) problems.push('"compareTo" must be "previous" or "last-release"');
   if (!Array.isArray(c.ignore)) problems.push('"ignore" must be an array of globs');
+  else if (c.ignore.some((entry) => typeof entry !== 'string')) problems.push('"ignore" entries must be strings');
+  if (typeof c.maxFileBytes !== 'number' || !Number.isFinite(c.maxFileBytes) || c.maxFileBytes <= 0) problems.push('"maxFileBytes" must be a positive number');
   for (const [k, v] of Object.entries(c.categories || {})) {
     if (!['source', 'tests', 'docs', 'config'].includes(k)) problems.push(`unknown category "${k}" (use source, tests, docs, config)`);
     else if (!Array.isArray(v)) problems.push(`"categories.${k}" must be an array of globs`);
@@ -123,8 +160,13 @@ function validate(c) {
       else for (const id of v) if (!ALERT_IDS.includes(id)) problems.push(`unknown alert "${id}" in "alerts.disable" (use ${ALERT_IDS.join(', ')})`);
     } else if (typeof v !== 'number' || v < 0) problems.push(`"alerts.${k}" must be a non-negative number`);
   }
+  if (typeof c.readme?.sparkline !== 'boolean') problems.push('"readme.sparkline" must be true or false');
   if (!['line', 'area'].includes(c.readme?.chart)) problems.push('"readme.chart" must be "line" or "area"');
+  if (!Number.isInteger(c.readme?.rows) || c.readme.rows < 1) problems.push('"readme.rows" must be a whole number of 1 or more');
+  if (typeof c.readme?.alerts !== 'boolean') problems.push('"readme.alerts" must be true or false');
   if (typeof c.readme?.offer !== 'boolean') problems.push('"readme.offer" must be true or false');
+  if (typeof c.session?.enabled !== 'boolean') problems.push('"session.enabled" must be true or false');
+  if (!Number.isInteger(c.session?.maxLines) || c.session.maxLines < 1) problems.push('"session.maxLines" must be a whole number of 1 or more');
   if (c.session && (typeof c.session.maxPct !== 'number' || c.session.maxPct < 0 || c.session.maxPct > 100)) problems.push('"session.maxPct" must be a number from 0 to 100');
   if (typeof c.ai?.track !== 'boolean') problems.push('"ai.track" must be true or false');
   if (!Number.isInteger(c.ai?.days) || c.ai.days < 1 || c.ai.days > 365) problems.push('"ai.days" must be a whole number from 1 to 365');
