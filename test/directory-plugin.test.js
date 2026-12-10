@@ -67,6 +67,8 @@ test('directory plugin text has no launchers, plugin-root paths or download-and-
 test('directory plugin Markdown has no install steps, package managers, web addresses or variables', () => {
   const rules = [
     [/\binstall/i, 'install'],
+    // Setup steps count as install steps too, even without the word.
+    [/\bset (it |them )?up\b|\bsetup\b|how to get|\binit\b|\bnode(\.js)? ?\d+|\bfetch\b|\bdownload/i, 'setup step'],
     [/\b(npm|npx|pnpm|yarn|pip|pipx|brew|cargo|gem|bun|uvx?)\b/i, 'package manager'],
     [/https?:\/\/|\bwww\.|\b[\w-]+\.(com|org|net|io|dev|app|ai|co|sh)\b/i, 'web address'],
     [/[\w.+-]+@[\w-]+\.[a-z]{2,}/i, 'email address'],
@@ -95,8 +97,8 @@ test('directory plugin manifest uses only allowed fields and matches the release
   assert.deepEqual(readFileSync(join(DIR, '.claude-plugin/icon.png')), readFileSync(join(ROOT, '.claude-plugin/icon.png')));
   // The directory only allows web addresses in link fields, and refuses
   // package manager names, install steps and addresses anywhere else.
-  const LINKS = new Set(['homepage', 'privacyPolicyUrl', 'url']);
-  const bad = /\binstall|\b(npm|npx|pnpm|yarn|pip|brew|bun)\b|https?:\/\/|\bwww\.|\b[\w-]+\.(com|org|net|io|dev|app)\b|@[\w-]+\.[a-z]{2,}|download/i;
+  const LINKS = new Set(['homepage']);
+  const bad = /\binstall|\b(npm|npx|pnpm|yarn|pip|brew|bun)\b|https?:\/\/|\bwww\.|\b[\w-]+\.(com|org|net|io|dev|app)\b|@[\w-]+\.[a-z]{2,}|download|set (it )?up|setup|\binit\b/i;
   (function check(obj, path) {
     for (const [key, value] of Object.entries(obj)) {
       const where = `plugin.json: ${path}${key}`;
@@ -106,10 +108,10 @@ test('directory plugin manifest uses only allowed fields and matches the release
     }
   })(plugin, '');
   assert.equal(plugin.repository, undefined, 'plugin.json: repository is a web address outside a link field; homepage covers it');
-  // The privacy policy lives on the GitHub Pages site, served from docs/.
-  const pages = 'https://nolawi.github.io/codegrowth/';
-  assert.ok(plugin.privacyPolicyUrl.startsWith(pages), 'privacyPolicyUrl: not on the Pages site');
-  assert.ok(statSync(join(ROOT, 'docs', plugin.privacyPolicyUrl.slice(pages.length))).isFile(), 'privacyPolicyUrl: page missing from docs/');
+  // The directory refused privacyPolicyUrl and author.url as web addresses
+  // outside link fields; the privacy link goes on the portal's Listing tab.
+  assert.equal(plugin.privacyPolicyUrl, undefined, 'plugin.json: privacyPolicyUrl; set the privacy link on the directory Listing tab');
+  assert.equal(plugin.author?.url, undefined, 'plugin.json: author.url');
 });
 
 test('directory plugin has the same skills and agents as the full plugin', () => {

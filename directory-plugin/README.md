@@ -7,7 +7,7 @@ This folder is the version of codegrowth listed in the Claude plugin directory. 
 
 ## What you need
 
-The skills run the `codegrowth` command-line tool, which you set up yourself. The plugin's homepage, the codegrowth repository, explains how to get it. It needs Node 20 or newer and git. If the tool isn't on your machine, Claude tells you and stops. Claude asks before running each command.
+The skills run the `codegrowth` command-line tool in a local git repository. The tool isn't part of this plugin. If it isn't available, Claude tells you and stops. Claude asks before running each command.
 
 ## Compared with the full plugin
 
