@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- The directory plugin's plugin.json no longer names npm or has a `repository` address, which the Claude plugin directory refuses, and its `privacyPolicyUrl` now points to a new privacy policy page on the codegrowth site (#164).
 - Reject `--points` values outside the whole-number range of 2 to 52 (#147).
 
 ## [0.2.2] - 2026-12-09
