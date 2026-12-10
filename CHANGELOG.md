@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Added dependency-count tests for Dart pubspecs, Pipfiles, Gemfiles, and Composer manifests (#39).
 - This repo's README refresh now opens a pull request that merges itself once CI passes, instead of pushing to `main`, because `main` requires CI to pass. The published action's `commit: true` is unchanged.
+- Added CLI tests for invalid arguments, missing Git history and configuration files, and hook diagnostics (#38).
 
 ### Fixed
 
