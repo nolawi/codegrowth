@@ -1,8 +1,17 @@
 name: Publish to npm
 
-# Manual only: Actions > Publish to npm > Run workflow, from a v* tag.
+# Release (release.yml) calls this after it tags and publishes a release, so
+# one click on Actions > Release also ships the npm package.
+# Run it by hand only to retry: Actions > Publish to npm > Run workflow, with
+# "Use workflow from" set to Tags > vX.Y.Z.
 # Needs an NPM_TOKEN repository secret (an npm automation token).
 on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag to publish, for example v0.3.0
+        required: true
+        type: string
   workflow_dispatch:
 
 permissions:
@@ -12,21 +21,41 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      # Called from Release: the tag it made. Run by hand: the tag picked in "Use workflow from".
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - name: Must run from a release tag
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+      - name: Must publish a release tag
+        if: ${{ inputs.tag == '' && !startsWith(github.ref, 'refs/tags/v') }}
         run: |
           echo "::error::Run this workflow from a release tag: Run workflow > Use workflow from > Tags > vX.Y.Z. It was started from $GITHUB_REF. The tag must be newer than this workflow (added after v0.1.0)."
           exit 1
+      - name: Tag looks like a version
+        run: |
+          case "$TAG" in v[0-9]*) ;; *) echo "::error::$TAG is not a vX.Y.Z tag."; exit 1 ;; esac
+      # Always build the tagged commit, whichever ref the caller ran on.
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
       - name: Tag matches package.json and plugin.json, and has a changelog section
-        run: node scripts/release-notes.js "$GITHUB_REF_NAME" > /dev/null
-      - run: npm test
-      - run: node scripts/check-pack.js
-      - run: npm publish --provenance --access public
+        run: node scripts/release-notes.js "$TAG" > /dev/null
+      - name: Skip if this version is already on npm
+        id: npm
+        run: |
+          spec="$(node -p "const p = require('./package.json'); p.name + '@' + p.version")"
+          if [ -n "$(npm view "$spec" version 2>/dev/null || true)" ]; then
+            echo "::notice::$spec is already on npm, nothing to publish."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.npm.outputs.published != 'true'
+        run: npm test
+      - if: steps.npm.outputs.published != 'true'
+        run: node scripts/check-pack.js
+      - if: steps.npm.outputs.published != 'true'
+        run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
