@@ -72,8 +72,8 @@ By contributing, you agree that your contributions are licensed under the MIT Li
 
 1. Move the `## [Unreleased]` entries into a new `## [x.y.z] - YYYY-MM-DD` section in `CHANGELOG.md`.
 2. Set the same version in `package.json`, `.claude-plugin/plugin.json` and `directory-plugin/.claude-plugin/plugin.json`, and merge that to `main`.
-3. Run **Release** from the Actions tab on `main` (it tags the commit as `v` + the package.json version), or tag and push yourself: `git tag vx.y.z && git push origin vx.y.z`.
+3. Run **Release** from the Actions tab on `main`, which releases and publishes to npm in one run (it tags the commit as `v` + the package.json version), or tag and push yourself: `git tag vx.y.z && git push origin vx.y.z`.
 
 The Release workflow runs the tests, checks that the tag matches both manifests and has a changelog section, and publishes a GitHub release with that section as the notes. It then moves the `stable` tag to the release. The Claude plugin directory tracks `main` (its portal pins a tag to one commit but follows a branch), and installs `directory-plugin/` at the version in its `plugin.json`. Users of the self-hosted marketplace (`/plugin marketplace add nolawi/codegrowth`) follow `main` and get the new version once `plugin.json` changes.
 
-To publish to npm, run the **Publish to npm** workflow from the Actions tab and pick the release tag (it needs an `NPM_TOKEN` secret). It checks the versions, runs the tests and `npm run pack:check`, then publishes with provenance. Nothing publishes to npm on its own.
+The same run then publishes that version to npm with provenance (it needs an `NPM_TOKEN` secret), after checking the versions again and running the tests and `npm run pack:check` on the tagged commit. If npm already has that version, it skips the publish, so running **Release** again is safe. To retry only the npm step, run the **Publish to npm** workflow from the Actions tab with "Use workflow from" set to the release tag.

@@ -6,7 +6,10 @@ name: Release
 #   If that tag already exists, it only makes sure the release exists and moves
 #   `stable` to it, so it's also the button for "point stable at the latest release".
 # - Or push a version tag yourself: git tag v0.2.0 && git push origin v0.2.0
-# Either way the release notes are that version's CHANGELOG.md section.
+# Either way the release notes are that version's CHANGELOG.md section, and the
+# publish job then puts that version on npm (npm-publish.yml), skipping it when
+# npm already has it. A tag pushed here with GITHUB_TOKEN starts no other
+# workflow, which is why the publish is called from this run.
 on:
   push:
     tags: ['v*']
@@ -18,6 +21,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,3 +68,13 @@ jobs:
         run: |
           git tag -f stable "${{ steps.tag.outputs.tag }}^{commit}"
           git push -f origin refs/tags/stable
+
+  publish:
+    needs: release
+    uses: ./.github/workflows/npm-publish.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+    secrets: inherit
+    permissions:
+      contents: read
+      id-token: write # npm provenance
