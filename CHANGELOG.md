@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The directory plugin no longer ships a README. The Claude plugin directory kept refusing it for install steps it didn't contain, and the listing uses plugin.json's description.
 - The directory plugin's plugin.json drops `homepage`, and neither its README nor plugin.json names the README any more, after the Claude plugin directory refused both files again.
 - The directory plugin's README now only describes the two skills and the agent, and its plugin.json drops the `icon` path and the closing sentence about the command-line tool, after the Claude plugin directory still refused both files.
 - **Release** now publishes to npm in the same run, so a release is one click. It skips the publish when npm already has that version, and **Publish to npm** stays for retries from a release tag (#174).
