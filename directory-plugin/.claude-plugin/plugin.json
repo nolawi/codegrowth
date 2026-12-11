@@ -2,11 +2,10 @@
   "name": "codegrowth",
   "displayName": "codegrowth",
   "version": "0.3.0",
-  "description": "Add a code growth chart to your README, and see how fast AI coding is growing your codebase: size history by source, tests, docs and dependencies, growth alerts, and suggestions for what to cut.",
+  "description": "Add a code growth chart to your repository, and see how fast AI coding is growing your codebase: size history by source, tests, docs and dependencies, growth alerts, and suggestions for what to cut.",
   "author": {
     "name": "nolawi"
   },
-  "homepage": "https://github.com/nolawi/codegrowth",
   "license": "MIT",
   "keywords": ["code-size", "bloat", "growth", "dead-code", "prune", "git"]
 }

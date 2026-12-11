@@ -97,7 +97,7 @@ test('directory plugin manifest uses only allowed fields and matches the release
   assert.deepEqual(readFileSync(join(DIR, '.claude-plugin/icon.png')), readFileSync(join(ROOT, '.claude-plugin/icon.png')));
   // The directory only allows web addresses in link fields, and refuses
   // package manager names, install steps and addresses anywhere else.
-  const LINKS = new Set(['homepage']);
+  const LINKS = new Set();
   const bad = /\binstall|\b(npm|npx|pnpm|yarn|pip|brew|bun)\b|https?:\/\/|\bwww\.|\b[\w-]+\.(com|org|net|io|dev|app)\b|@[\w-]+\.[a-z]{2,}|download|set (it )?up|setup|\binit\b/i;
   (function check(obj, path) {
     for (const [key, value] of Object.entries(obj)) {
@@ -116,6 +116,12 @@ test('directory plugin manifest uses only allowed fields and matches the release
   // address, or link) with only homepage left, so the icon path goes too; the
   // listing keeps the icon it read at submission.
   assert.equal(plugin.icon, undefined, 'plugin.json: icon');
+  // c844ef8 was refused again for both files, so plugin.json carries no web
+  // address at all, and neither file names the README.
+  assert.equal(plugin.homepage, undefined, 'plugin.json: homepage');
+  for (const f of ['README.md', '.claude-plugin/plugin.json']) {
+    assert.ok(!/readme/i.test(read(`directory-plugin/${f}`).replace(/^# .*$/m, '')), `directory-plugin/${f} names the README`);
+  }
   // ...and for README.md (install) with no install word in it, so the README
   // only describes the skills and agent, not the tool behind them.
   assert.ok(!/command-line|\bbundles?\b|full plugin|\bCLI\b/i.test(read('directory-plugin/README.md')), 'directory-plugin/README.md mentions the command-line tool');
