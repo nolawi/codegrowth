@@ -5,7 +5,7 @@
 // step with the full plugin.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -116,15 +116,14 @@ test('directory plugin manifest uses only allowed fields and matches the release
   // address, or link) with only homepage left, so the icon path goes too; the
   // listing keeps the icon it read at submission.
   assert.equal(plugin.icon, undefined, 'plugin.json: icon');
-  // c844ef8 was refused again for both files, so plugin.json carries no web
-  // address at all, and neither file names the README.
+  // c844ef8 was refused again, so plugin.json carries no web address at all
+  // and doesn't name the README.
   assert.equal(plugin.homepage, undefined, 'plugin.json: homepage');
-  for (const f of ['README.md', '.claude-plugin/plugin.json']) {
-    assert.ok(!/readme/i.test(read(`directory-plugin/${f}`).replace(/^# .*$/m, '')), `directory-plugin/${f} names the README`);
-  }
-  // ...and for README.md (install) with no install word in it, so the README
-  // only describes the skills and agent, not the tool behind them.
-  assert.ok(!/command-line|\bbundles?\b|full plugin|\bCLI\b/i.test(read('directory-plugin/README.md')), 'directory-plugin/README.md mentions the command-line tool');
+  assert.ok(!/readme/i.test(read('directory-plugin/.claude-plugin/plugin.json')), 'plugin.json names the README');
+  // 162dea9 was still refused for a 13-line README.md (install) with no
+  // install word in it, so the directory plugin ships no README; the listing
+  // uses plugin.json's description.
+  assert.ok(!existsSync(join(DIR, 'README.md')), 'directory-plugin/README.md: the directory refuses it');
 });
 
 test('directory plugin has the same skills and agents as the full plugin', () => {
