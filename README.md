@@ -274,16 +274,16 @@ codegrowth measuring itself, refreshed by its own GitHub Action:
 MIT
 
 <!-- codegrowth:start -->
-**Code size:** 7.6k lines (+50% since v0.1.0) · source 3.6k · tests 2k
-> ⚠️ Latest growth (+854 lines since v0.2.2) is 2.2x the typical interval (+396).
+**Code size:** 8.1k lines (+61% since v0.1.0) · source 3.7k · tests 2.2k
+> ⚠️ Tests grew +81% since v0.1.0 while source grew +32%. Look for duplicated or oversized tests.
 
 ![Code size over time by category](.codegrowth/growth-light.svg#gh-light-mode-only)![Code size over time by category](.codegrowth/growth-dark.svg#gh-dark-mode-only)
 
 | Release | Source | Tests | Docs | Total |
 |:--|--:|--:|--:|--:|
-| v0.1.0 | 2.8k | 1.2k | 532 | 5k |
 | v0.2.0 | 2.9k | 1.3k | 618 | 5.4k (+7.8%) |
 | v0.2.1 | 3.1k | 1.5k | 1.1k | 6.4k (+17%) |
 | v0.2.2 | 3.2k | 1.6k | 1.3k | 6.7k (+5.7%) |
-| HEAD | 3.6k | 2k | 1.4k | 7.6k (+13%) |
+| v0.3.0 | 3.6k | 2.2k | 1.4k | 8k (+18%) |
+| HEAD | 3.7k | 2.2k | 1.5k | 8.1k (+1.9%) |
 <!-- codegrowth:end -->
