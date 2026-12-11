@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The directory plugin's README now only describes the two skills and the agent, and its plugin.json drops the `icon` path and the closing sentence about the command-line tool, after the Claude plugin directory still refused both files.
 - **Release** now publishes to npm in the same run, so a release is one click. It skips the publish when npm already has that version, and **Publish to npm** stays for retries from a release tag (#174).
 - The directory plugin no longer describes setting up the command-line tool: when it's missing, the skills only say it's needed and stop. Its plugin.json drops `privacyPolicyUrl` and `author.url`, which the Claude plugin directory refused as web addresses; the privacy link is set on the directory listing instead.
 

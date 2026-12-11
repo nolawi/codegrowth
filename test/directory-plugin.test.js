@@ -112,6 +112,13 @@ test('directory plugin manifest uses only allowed fields and matches the release
   // outside link fields; the privacy link goes on the portal's Listing tab.
   assert.equal(plugin.privacyPolicyUrl, undefined, 'plugin.json: privacyPolicyUrl; set the privacy link on the directory Listing tab');
   assert.equal(plugin.author?.url, undefined, 'plugin.json: author.url');
+  // v0.3.0 @ 96bf204 was still refused for plugin.json (download, web
+  // address, or link) with only homepage left, so the icon path goes too; the
+  // listing keeps the icon it read at submission.
+  assert.equal(plugin.icon, undefined, 'plugin.json: icon');
+  // ...and for README.md (install) with no install word in it, so the README
+  // only describes the skills and agent, not the tool behind them.
+  assert.ok(!/command-line|\bbundles?\b|full plugin|\bCLI\b/i.test(read('directory-plugin/README.md')), 'directory-plugin/README.md mentions the command-line tool');
 });
 
 test('directory plugin has the same skills and agents as the full plugin', () => {
