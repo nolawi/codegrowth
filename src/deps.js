@@ -81,21 +81,18 @@ function countTomlSections(text, header) {
 }
 
 function countPyproject(text) {
-  // PEP 621 arrays: dependencies = [...] and optional-dependencies groups.
+  // Only the number of strings matters. Mask them before matching arrays so
+  // brackets in extras and environment markers aren't treated as TOML syntax.
+  const structure = text.replace(/"(?:\\.|[^"\\])*"|'[^']*'|#[^\r\n]*/g,
+    (token) => token.startsWith('#') ? '' : '""');
+  const fields = /^[ \t]*(?:\[([^\]\r\n]+)\][ \t]*\r?$|([\w-]+)[ \t]*=[ \t]*\[([^\]]*)\])/gm;
   let n = 0;
-  const arrays = text.matchAll(/^\s*(?:dependencies|[A-Za-z0-9_-]+)\s*=\s*\[([\s\S]*?)\]/gm);
   let section = '';
-  const sectionAt = (idx) => {
-    const before = text.slice(0, idx);
-    const m = [...before.matchAll(/^\[([^\]]+)\]\s*$/gm)].pop();
-    return m ? m[1] : '';
-  };
-  for (const m of arrays) {
-    section = sectionAt(m.index);
-    const isDeps = (section === 'project' && /^\s*dependencies\s*=/.test(m[0]))
-      || section === 'project.optional-dependencies'
-      || section === 'dependency-groups';
-    if (isDeps) n += (m[1].match(/["'][^"']+["']/g) || []).length;
+  for (const [, header, key, items] of structure.matchAll(fields)) {
+    if (header) section = header;
+    else if ((section === 'project' && key === 'dependencies') || section === 'project.optional-dependencies' || section === 'dependency-groups') {
+      n += (items.match(/""/g) || []).length;
+    }
   }
   n += countTomlSections(text, /^\[tool\.poetry\.(dev-)?dependencies\]$|^\[tool\.poetry\.group\..*\.dependencies\]$/);
   return n - (/^\[tool\.poetry\.dependencies\][\s\S]*?^python\s*=/m.test(text) ? 1 : 0);
