@@ -3,6 +3,7 @@ import { classify, countLines, CATEGORIES } from './classify.js';
 import { isManifest, countDeps } from './deps.js';
 import { isoDate } from './format.js';
 import { attributeFor, treeAttributes } from './gitattributes.js';
+import { HISTORY_WINDOWS } from './config.js';
 
 const DAY = 86400;
 const GROUPING_DIRS = new Set(['src', 'lib', 'libs', 'packages', 'apps', 'app', 'services', 'modules', 'crates', 'cmd', 'internal', 'pkg', 'plugins']);
@@ -96,14 +97,18 @@ function dayPoints(log, n, now) {
 
 // Picks up to n commits from first-parent history, oldest first.
 // `now` (unix seconds) anchors the relative modes; it defaults to the clock.
-export function selectPoints(cwd, { by = 'auto', points: n = 8, now = Math.floor(Date.now() / 1000) } = {}) {
-  const log = firstParentLog(cwd);
-  const head = log[0];
+export function selectPoints(cwd, { by = 'auto', points: n = 8, window = 'all', now = Math.floor(Date.now() / 1000) } = {}) {
+  const history = firstParentLog(cwd);
+  const head = history[0];
   now = Math.max(now, head.time);
+  const cutoff = now - HISTORY_WINDOWS[window].days * DAY;
+  const log = history.filter((entry) => entry.commit === head.commit || entry.time >= cutoff);
 
   let mode = by;
   let tags = [];
   if (mode === 'auto' || mode === 'tag') tags = tagsOnHead(cwd);
+  const hasTags = tags.length > 0;
+  tags = tags.filter((tag) => tag.time >= cutoff);
   let points;
   if (mode === 'auto') {
     // Releases when there are enough of them; otherwise "now, 1 week ago,
@@ -119,7 +124,7 @@ export function selectPoints(cwd, { by = 'auto', points: n = 8, now = Math.floor
   if (mode === 'ago') points = agoPoints(log, n, now);
   else if (mode === 'day') points = dayPoints(log, n, now);
   else if (mode === 'tag') {
-    if (tags.length === 0) throw new Error('no tags reachable from HEAD; use --by week or --by month');
+    if (!hasTags) throw new Error('no tags reachable from HEAD; use --by week or --by month');
     const seen = new Set();
     const uniq = [];
     for (let i = tags.length - 1; i >= 0; i--) {
@@ -168,6 +173,10 @@ export function selectPoints(cwd, { by = 'auto', points: n = 8, now = Math.floor
     }
     points.reverse();
   }
+  if (mode === 'ago' && log.length !== history.length) {
+    const oldest = points.find((point) => point.label === 'first commit');
+    if (oldest) oldest.label = relTime(now - oldest.time);
+  }
   // Last resort: make labels unique with the commit's short SHA.
   const counts = new Map();
   for (const p of points) counts.set(p.label, (counts.get(p.label) || 0) + 1);
@@ -181,7 +190,8 @@ export function snapshot(cwd, config, overrides = {}) {
   if (!isGitRepo(cwd)) throw new Error(`not a git repository: ${cwd}`);
   if (!hasCommits(cwd)) throw new Error('the repository has no commits yet');
   const root = repoRoot(cwd);
-  const opts = { by: overrides.by || config.by, points: overrides.points || config.points, now: overrides.now };
+  const window = overrides.window ?? config.window ?? 'all';
+  const opts = { by: overrides.by || config.by, points: overrides.points || config.points, now: overrides.now, window };
   if (opts.now === undefined) delete opts.now;
   const { by, points } = selectPoints(root, opts);
   if (overrides.onProgress) overrides.onProgress(`measuring ${points.length} point${points.length === 1 ? '' : 's'} (by ${by})...`);
@@ -228,5 +238,6 @@ export function snapshot(cwd, config, overrides = {}) {
     return point;
   });
 
-  return { version: 1, generatedAt: new Date().toISOString(), by, shallow: isShallow(root), points: result };
+  return { version: 1, generatedAt: new Date().toISOString(), by, shallow: isShallow(root),
+    ...(window === 'all' ? {} : { window }), points: result };
 }

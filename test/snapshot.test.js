@@ -5,9 +5,40 @@ import assert from 'node:assert/strict';
 import { FixtureRepo, lines, T0, DAY } from './fixture.js';
 import { snapshot, selectPoints, dirKey } from '../src/snapshot.js';
 import { DEFAULT_CONFIG, merge } from '../src/config.js';
+import { summaryLine } from '../src/readme.js';
 import { run } from './helpers.js';
 
 const cfg = merge(DEFAULT_CONFIG, {});
+
+test('history windows limit commits and tags before sampling and keep HEAD', () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, { 'a.js': lines(1) }).tag('v1.0.0');
+    r.commit(T0 + 14 * DAY, { 'a.js': lines(2) }).tag('v1.1.0');
+    r.commit(T0 + 21 * DAY, { 'a.js': lines(3) });
+    const now = T0 + 21 * DAY;
+    const config = merge(cfg, { by: 'commit', window: '1w' });
+    const snap = snapshot(r.dir, config, { now });
+    assert.deepEqual(snap.points.map((p) => p.time), [now - 7 * DAY, now]);
+    assert.match(summaryLine(snap), /in the last week/);
+    assert.equal(snapshot(r.dir, config, { now, window: 'all' }).points.length, 3);
+    const tagged = selectPoints(r.dir, { by: 'tag', window: '1w', now });
+    assert.deepEqual(tagged.points.map((p) => p.label), ['v1.1.0', 'HEAD']);
+    const stale = selectPoints(r.dir, { by: 'tag', window: '1w', now: now + 30 * DAY });
+    assert.deepEqual(stale.points.map((p) => p.label), ['HEAD']);
+  } finally { r.cleanup(); }
+});
+
+test('snapshot --since overrides the configured window and validates input', async () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, { 'a.js': lines(1), '.codegrowth.json': '{"by":"commit","window":"1w"}' });
+    r.commit(T0 + 10 * DAY, { 'a.js': lines(2) });
+    const result = await run(['snapshot', '--since', 'all', '--json'], r.dir);
+    assert.equal(JSON.parse(result.stdout).points.length, 2);
+    await assert.rejects(run(['snapshot', '--since', '2mo'], r.dir), /--since must be one of/);
+  } finally { r.cleanup(); }
+});
 
 test('weekly snapshot counts lines per category at each point', () => {
   const r = new FixtureRepo();

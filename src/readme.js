@@ -4,7 +4,7 @@ import { fmtNum, fmtPct, pctChange } from './format.js';
 import { growthChartSvg } from './sparkline.js';
 import { sinceReleaseText } from './since-release.js';
 import { unusualPoints } from './alerts.js';
-import { assertInsideRepoReal } from './config.js';
+import { HISTORY_WINDOWS, assertInsideRepoReal } from './config.js';
 
 export const START = '<!-- codegrowth:start -->';
 export const END = '<!-- codegrowth:end -->';
@@ -18,7 +18,11 @@ export function summaryLine(snap, sinceRelease = null) {
   const t = last.totals;
   const parts = [`**Code size:** ${fmtNum(t.total)} lines`];
   if (sinceRelease) parts[0] += ` (${sinceReleaseText(sinceRelease)})`;
-  else if (pts.length > 1) parts[0] += ` (${fmtPct(pctChange(first.totals.total, t.total))} since ${first.label})`;
+  else if (pts.length > 1) {
+    const windowLabel = HISTORY_WINDOWS[snap.window]?.label;
+    const period = windowLabel ? `in the last ${windowLabel}` : `since ${first.label}`;
+    parts[0] += ` (${fmtPct(pctChange(first.totals.total, t.total))} ${period})`;
+  }
   parts.push(`source ${fmtNum(t.source)}`, `tests ${fmtNum(t.tests)}`);
   if (last.deps) parts.push(`${last.deps} deps`);
   return parts.join(' · ');

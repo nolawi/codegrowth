@@ -38,6 +38,14 @@ export function assertInsideRepoReal(root, targetPath, label) {
 }
 
 export const CONFIG_FILE = '.codegrowth.json';
+export const HISTORY_WINDOWS = Object.freeze({
+  '1w': { days: 7, label: 'week' },
+  '1mo': { days: 30, label: 'month' },
+  '3mo': { days: 91, label: '3 months' },
+  '6mo': { days: 182, label: '6 months' },
+  '1y': { days: 365, label: 'year' },
+  all: { days: Infinity },
+});
 
 export const ALERT_IDS = ['growth-spike', 'above-baseline', 'tests-outpace-source', 'concentrated-growth', 'deps-jump', 'unusual-growth'];
 
@@ -47,6 +55,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   // for young repos), "tag", "week", "month", "commit".
   points: 8,
   by: 'auto',
+  window: 'all',
   // What the README headline, `check` and the PR comment compare with:
   // "previous" (the first point of the window) or "last-release" (the newest
   // release tag, e.g. "+1.2k lines since v1.4.0").
@@ -185,6 +194,7 @@ function validate(c) {
   }
   if (!Number.isInteger(c.points) || c.points < 2 || c.points > 52) problems.push('"points" must be an integer from 2 to 52');
   if (!['auto', 'ago', 'day', 'tag', 'week', 'month', 'commit'].includes(c.by)) problems.push('"by" must be one of auto, ago, day, tag, week, month, commit');
+  if (typeof c.window !== 'string' || !Object.hasOwn(HISTORY_WINDOWS, c.window)) problems.push('"window" must be one of 1w, 1mo, 3mo, 6mo, 1y, all');
   if (!['previous', 'last-release'].includes(c.compareTo)) problems.push('"compareTo" must be "previous" or "last-release"');
   if (typeof c.gitattributes !== 'boolean') problems.push('"gitattributes" must be true or false');
   if (!Array.isArray(c.ignore)) problems.push('"ignore" must be an array of globs');
