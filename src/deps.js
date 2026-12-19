@@ -7,7 +7,7 @@ const MANIFESTS = [
   [/(^|\/)pyproject\.toml$/, countPyproject],
   [/(^|\/)Pipfile$/, (t) => countTomlSections(t, /^\[(dev-)?packages\]$/)],
   [/(^|\/)go\.mod$/, countGoMod],
-  [/(^|\/)Cargo\.toml$/, (t) => countTomlSections(t, /^\[(dev-|build-)?dependencies\]$|^\[target\..*dependencies\]$/)],
+  [/(^|\/)Cargo\.toml$/, countCargo],
   [/(^|\/)Gemfile$/, (t) => (t.match(/^\s*gem\s+['"]/gm) || []).length],
   [/(^|\/)composer\.json$/, (t) => countJsonKeys(t, ['require', 'require-dev'], (k) => k !== 'php' && !k.startsWith('ext-'))],
   [/(^|\/)pubspec\.yaml$/, countPubspec],
@@ -62,16 +62,22 @@ function countGoMod(text) {
   return n;
 }
 
-export function tomlSectionKeys(text, header) {
-  const keys = [];
+function countCargo(text) {
+  const section = String.raw`^\[\s*(?:target\s*\.\s*(?:"[^"]+"|'[^']+'|[\w-]+)\s*\.\s*)?(?:dev-|build-)?dependencies`;
+  return countTomlSections(text, new RegExp(section + String.raw`\s*\]$`),
+    new RegExp(section + String.raw`\s*\.\s*(?:[\w-]+|"[^"]+"|'[^']+')\s*\]$`));
+}
+
+function countTomlSections(text, header, entryHeader) {
+  let n = 0;
   let inSection = false;
   for (const raw of text.split(/\r?\n/)) {
     const l = raw.replace(/#.*/, '').trim();
-    if (l.startsWith('[')) inSection = header.test(l);
-    else if (inSection) {
-      const m = /^([A-Za-z0-9_.-]+)\s*=/.exec(l);
-      if (m) keys.push(m[1]);
+    if (l.startsWith('[')) {
+      inSection = header.test(l);
+      if (entryHeader?.test(l)) n++;
     }
+    else if (inSection && /^[A-Za-z0-9_.-]+\s*=/.test(l)) n++;
   }
   return keys;
 }

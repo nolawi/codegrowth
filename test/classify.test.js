@@ -267,3 +267,10 @@ test('counts Maven dependencies in pom.xml', () => {
   assert.equal(countDeps('pom.xml', commented), 1, 'commented-out dependencies are not counted');
   assert.equal(countDeps('pom.xml.bak', pom), 0);
 });
+
+test('counts Cargo dependency subtables without counting their settings', () => {
+  assert.equal(countDeps('Cargo.toml', '[dependencies]\nrand = "0.8"\n\n[dependencies.serde]\nversion = "1"\nfeatures = ["derive"]\n'), 2);
+  assert.equal(countDeps('Cargo.toml', '[dev-dependencies.foo]\nversion = "1"\n[build-dependencies.bar]\nversion = "2"\n'), 2);
+  assert.equal(countDeps('Cargo.toml', "[target.'cfg(unix)'.dependencies.libc]\nversion = '0.2'\n"), 1);
+  assert.equal(countDeps('Cargo.toml', '[workspace.dependencies]\nfoo = "1"\nbar = "2"\n[workspace.dependencies.baz]\nversion = "3"\n'), 0);
+});
