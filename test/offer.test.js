@@ -27,12 +27,12 @@ test('snapshot --json reports whether the README has a block', async () => {
 test('snapshot prints the README tip only on a terminal, outside CI, when there is no block', async () => {
   const r = repo();
   try {
-    assert.match((await run(['snapshot'], r.dir, { tty: true })).stdout, /Tip: run "codegrowth readme" to keep this chart in README\.md/);
+    assert.match((await run(['snapshot'], r.dir, { tty: true, env: {} })).stdout, /Tip: run "codegrowth readme" to keep this chart in README\.md/);
     assert.doesNotMatch((await run(['snapshot'], r.dir)).stdout, /Tip:/);
     assert.doesNotMatch((await run(['snapshot'], r.dir, { tty: true, env: { GITHUB_ACTIONS: 'true' } })).stdout, /Tip:/);
     assert.doesNotMatch((await run(['snapshot'], r.dir, { tty: true, env: { CI: '1' } })).stdout, /Tip:/);
     await run(['readme', '--no-svg'], r.dir);
-    assert.doesNotMatch((await run(['snapshot'], r.dir, { tty: true })).stdout, /Tip:/);
+    assert.doesNotMatch((await run(['snapshot'], r.dir, { tty: true, env: {} })).stdout, /Tip:/);
   } finally { r.cleanup(); }
 });
 
@@ -46,7 +46,7 @@ test('readme --decline saves offer: false, keeps other settings and writes no bl
     assert.deepEqual(JSON.parse(readFileSync(join(r.dir, '.codegrowth.json'), 'utf8')), { points: 6, readme: { rows: 3, offer: false } });
     assert.equal(readFileSync(join(r.dir, 'README.md'), 'utf8'), '# Demo\n');
     assert.ok(!existsSync(join(r.dir, '.codegrowth')));
-    assert.doesNotMatch((await run(['snapshot'], r.dir, { tty: true })).stdout, /Tip:/);
+    assert.doesNotMatch((await run(['snapshot'], r.dir, { tty: true, env: {} })).stdout, /Tip:/);
     assert.equal(JSON.parse((await run(['snapshot', '--json'], r.dir)).stdout).readme.offer, false);
   } finally { r.cleanup(); }
 });
