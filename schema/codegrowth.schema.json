@@ -35,6 +35,7 @@
         "sparkline": { "type": "boolean", "default": true, "description": "Include a chart." },
         "chart": { "type": "string", "enum": ["line", "area"], "default": "line", "description": "Draw separate lines or stacked areas." },
         "svgDir": { "type": "string", "minLength": 1, "default": ".codegrowth", "description": "Directory for the SVG charts. Must be a relative path inside the repository." },
+        "leaders": { "type": "boolean", "default": false, "description": "Show growing folders and files." },
         "rows": { "type": "integer", "minimum": 1, "default": 5, "description": "Number of history rows to show." },
         "alerts": { "type": "boolean", "default": true, "description": "Show the top growth alert under the summary." },
         "offer": { "type": "boolean", "default": true, "description": "Offer to add the summary when it is missing." }

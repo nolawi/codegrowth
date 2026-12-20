@@ -1,3 +1,4 @@
+import { growthLeaders } from './leaders.js';
 import { firstParentLog, tagsOnHead, lsTree, readBlobs, isGitRepo, hasCommits, repoRoot, isShallow } from './git.js';
 import { classify, countLines, CATEGORIES } from './classify.js';
 import { isManifest, countDeps } from './deps.js';
@@ -238,6 +239,7 @@ export function snapshot(cwd, config, overrides = {}) {
     return point;
   });
 
+  const leaders = result.length > 1 ? growthLeaders(result.at(-2), result.at(-1)) : { folders: [], files: [] };
   return { version: 1, generatedAt: new Date().toISOString(), by, shallow: isShallow(root),
-    ...(window === 'all' ? {} : { window }), points: result };
+    ...(window === 'all' ? {} : { window }), points: result, leaders };
 }

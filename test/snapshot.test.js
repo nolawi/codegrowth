@@ -273,3 +273,10 @@ test('snapshot reads the attributes from each measured commit', () => {
       .points.map(({ totals }) => totals.source), [7, 7]);
   } finally { r.cleanup(); }
 });
+
+test('growth leaders rank net changes and exclude shrinking paths', async () => {
+  const { growthLeaders } = await import('../src/leaders.js');
+  const before = { dirs: { src: 5, docs: 3 }, fileLines: new Map([['a', { lines: 5 }]]) };
+  const after = { dirs: { src: 9, docs: 1 }, fileLines: new Map([['a', { lines: 2 }], ['b', { lines: 4 }]]) };
+  assert.deepEqual(growthLeaders(before, after), { folders: [{ path: 'src', delta: 4 }], files: [{ path: 'b', delta: 4 }] });
+});

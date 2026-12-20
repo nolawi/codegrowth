@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - Limit snapshot history with the `window` setting or `--since` (#97).
+- List the folders and files with the most net growth (#75).
 
 ### Changed
 
