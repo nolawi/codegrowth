@@ -150,6 +150,7 @@ Run `codegrowth init` to create `.codegrowth.json` in the repo root. Editors can
 {
   "$schema": "https://raw.githubusercontent.com/nolawi/codegrowth/main/schema/codegrowth.schema.json",
   "points": 8,
+  "window": "all",
   "by": "auto",
   "compareTo": "previous",
   "ignore": ["fixtures/", "*.snap"],
