@@ -84,16 +84,17 @@ export function diffMarkdown(d, { threshold = 0, top = 5, sinceRelease = null } 
   const dirs = new Map();
   for (const f of d.files) dirs.set(dirKey(f.path), (dirs.get(dirKey(f.path)) || 0) + f.delta);
   const growingDirs = [...dirs].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, top);
-  if (growingDirs.length) lines.push('', 'Biggest growing folders: ' + growingDirs.map(([p, n]) => p + ' ' + fmtSigned(n)).join(', '));
   const grown = d.files.filter((f) => f.delta > 0).slice(0, top);
-  if (grown.length) {
-    lines.push(...(growingDirs.length ? [] : ['']), 'Biggest additions: ' + grown.map((f) => `\`${f.path}\` ${fmtSigned(f.delta)}${f.isNew ? ' (new)' : ''}`).join(', '));
-  }
+  // One paragraph, so the comment stays short.
+  const growth = [];
+  if (growingDirs.length) growth.push('Biggest growing folders: ' + growingDirs.map(([p, n]) => `\`${p}\` ${fmtSigned(n)}`).join(', '));
+  if (grown.length) growth.push('Biggest additions: ' + grown.map((f) => `\`${f.path}\` ${fmtSigned(f.delta)}${f.isNew ? ' (new)' : ''}`).join(', '));
+  if (growth.length) lines.push('', growth.join('. '));
   if (sinceRelease && !sinceRelease.atHead) {
     lines.push('', `Since ${sinceRelease.tag}, with this PR: ${fmtNum(sinceRelease.before)} → ${fmtNum(sinceRelease.after)} lines (${fmtSigned(sinceRelease.delta)}, ${fmtPct(sinceRelease.pct)}).`);
   }
   const dDeps = d.depsAfter - d.depsBefore;
-  if (dDeps) lines.push(...(growingDirs.length ? [] : ['']), `Dependencies: ${d.depsBefore} → ${d.depsAfter} (${fmtSigned(dDeps)}).`);
+  if (dDeps) lines.push('', `Dependencies: ${d.depsBefore} → ${d.depsAfter} (${fmtSigned(dDeps)}).`);
   if (over) lines.push('', 'Before merging, check for duplicated helpers, dead code and unused dependencies (`npx codegrowth prune`, or `/codegrowth:prune` in Claude Code).');
   return lines.join('\n');
 }

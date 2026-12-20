@@ -51,7 +51,7 @@ export function renderBlock(snap, { rows = 5, sparkline = null, notes = [], sinc
   }
   if (pts.length > 1 && pts.some((p) => p.deps !== pts[0].deps)) {
     const delta = pts.at(-1).deps - pts.at(-2).deps;
-    lines.push('Dependencies: ' + sparkText(pts.map((p) => p.deps)) + ' ' + pts.at(-1).deps + ' (' + fmtSigned(delta) + ' since ' + pts.at(-2).label + ')');
+    lines.push('', 'Dependencies: ' + sparkText(pts.map((p) => p.deps)) + ' ' + pts.at(-1).deps + ' (' + fmtSigned(delta) + ' since ' + pts.at(-2).label + ')');
   }
   lines.push('', `| ${label} | Source | Tests | Docs | Total |`, '|:--|--:|--:|--:|--:|');
   shown.forEach((p, i) => {
