@@ -1,0 +1,59 @@
+# Area and Quality labels added to pull requests by changed paths.
+# Used by .github/workflows/labeler.yml. Label colors come from their group
+# (see the label descriptions), so a PR's labels show what it touches at a glance.
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "README.md", "CONTRIBUTING.md", "SECURITY.md"]
+
+testing:
+  - changed-files:
+      - any-glob-to-any-file: ["test/**", "evals/**"]
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file: [".github/workflows/**", ".github/labeler.yml"]
+
+action:
+  - changed-files:
+      - any-glob-to-any-file: ["action.yml"]
+
+hooks:
+  - changed-files:
+      - any-glob-to-any-file: ["hooks/**", "src/session.js"]
+
+prune:
+  - changed-files:
+      - any-glob-to-any-file: ["src/prune.js", "skills/prune/**", "agents/**"]
+
+snapshot:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/snapshot.js"
+          - "src/classify.js"
+          - "src/deps.js"
+          - "src/git.js"
+          - "src/gitattributes.js"
+          - "skills/snapshot/**"
+
+chart-design:
+  - changed-files:
+      - any-glob-to-any-file: ["src/sparkline.js", "scripts/check-chart.js"]
+
+cli:
+  - changed-files:
+      - any-glob-to-any-file: ["cli/**", "src/cli.js", "src/format.js"]
+
+settings:
+  - changed-files:
+      - any-glob-to-any-file: ["src/config.js", "schema/**"]
+
+release:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "package.json"
+          - "docs/RELEASING.md"
+          - "scripts/release-notes.js"
+          - "scripts/check-pack.js"
+          - ".github/workflows/release.yml"
+          - ".github/workflows/npm-publish.yml"

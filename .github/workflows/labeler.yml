@@ -1,0 +1,41 @@
+# Labels every pull request, contributor forks included, so PRs show
+# color-coded labels like issues do: Area/Quality labels from changed paths
+# (.github/labeler.yml) and a Type label from a conventional title prefix.
+name: label pull requests
+
+on:
+  # pull_request_target so labels also land on PRs from forks. Safe here:
+  # no job checks out or runs the PR's code.
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/labeler@v7
+      - name: Type label from title prefix
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const title = context.payload.pull_request.title.toLowerCase();
+            const types = {
+              feat: 'enhancement',
+              fix: 'bug',
+              docs: 'documentation',
+              test: 'testing',
+              ci: 'ci',
+              perf: 'performance',
+            };
+            const m = title.match(/^(\w+)(\([^)]*\))?!?:/);
+            const label = m && types[m[1]];
+            if (!label) return;
+            await github.rest.issues.addLabels({
+              ...context.repo,
+              issue_number: context.payload.pull_request.number,
+              labels: [label],
+            });
