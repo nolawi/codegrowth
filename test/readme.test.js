@@ -207,3 +207,11 @@ test('readme --file rejects absolute and Windows paths and leaves README untouch
     assert.ok(!existsSync(join(r.dir, '..', 'x.md')));
   } finally { r.cleanup(); }
 });
+
+test('dependency history is shown separately from the category chart', () => {
+  const snap = { by: 'week', points: [
+    { label: 'first', deps: 2, totals: { source: 1, tests: 0, docs: 0, total: 1 } },
+    { label: 'last', deps: 8, totals: { source: 1, tests: 0, docs: 0, total: 1 } },
+  ] };
+  assert.ok(renderBlock(snap).includes('8 (+6 since first)'));
+});

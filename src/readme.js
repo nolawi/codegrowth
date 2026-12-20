@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
-import { fmtNum, fmtPct, pctChange } from './format.js';
+import { fmtNum, fmtPct, pctChange, sparkText, fmtSigned } from './format.js';
 import { growthChartSvg } from './sparkline.js';
 import { sinceReleaseText } from './since-release.js';
 import { unusualPoints } from './alerts.js';
@@ -48,6 +48,10 @@ export function renderBlock(snap, { rows = 5, sparkline = null, notes = [], sinc
     // so the block renders anywhere Markdown does and plugin reviewers see no HTML.
     const alt = 'Code size over time by category';
     lines.push(`![${alt}](${sparkline.light}#gh-light-mode-only)![${alt}](${sparkline.dark}#gh-dark-mode-only)`);
+  }
+  if (pts.length > 1 && pts.some((p) => p.deps !== pts[0].deps)) {
+    const delta = pts.at(-1).deps - pts.at(-2).deps;
+    lines.push('Dependencies: ' + sparkText(pts.map((p) => p.deps)) + ' ' + pts.at(-1).deps + ' (' + fmtSigned(delta) + ' since ' + pts.at(-2).label + ')');
   }
   lines.push('', `| ${label} | Source | Tests | Docs | Total |`, '|:--|--:|--:|--:|--:|');
   shown.forEach((p, i) => {
