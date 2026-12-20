@@ -298,3 +298,20 @@ test('counts Maven dependencies in pom.xml', () => {
   assert.equal(countDeps('pom.xml', commented), 1, 'commented-out dependencies are not counted');
   assert.equal(countDeps('pom.xml.bak', pom), 0);
 });
+
+test('pyproject counts extras in project and group dependency lists', () => {
+  const project = '[project]\ndependencies = ["requests[socks]>=2", "flask", "rich"]\n';
+  assert.equal(countDeps('pyproject.toml', project), 3);
+
+  const groups = `[project.optional-dependencies]
+web = [
+  'uvicorn[standard]>=0.30',
+  # "old" dependency ] no longer declared
+  "jinja2",
+]
+[dependency-groups]
+dev = ["coverage[toml]; python_version >= '3.10'", "pytest"]
+[tool.example]
+keywords = ["not", "dependencies"]`;
+  assert.equal(countDeps('pyproject.toml', groups.replaceAll('\n', '\r\n')), 4);
+});
