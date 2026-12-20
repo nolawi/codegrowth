@@ -1,4 +1,5 @@
 import { growthLeaders } from './leaders.js';
+import { extname } from 'node:path';
 import { firstParentLog, tagsOnHead, lsTree, readBlobs, isGitRepo, hasCommits, repoRoot, isShallow } from './git.js';
 import { classify, countLines, CATEGORIES } from './classify.js';
 import { isManifest, countDeps } from './deps.js';
@@ -219,6 +220,7 @@ export function snapshot(cwd, config, overrides = {}) {
   const result = points.map((p, i) => {
     const totals = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
     const dirs = {};
+    const languages = {};
     const fileLines = new Map();
     let files = 0;
     let skipped = 0;
@@ -228,13 +230,17 @@ export function snapshot(cwd, config, overrides = {}) {
       if (lines === null || lines === undefined) { skipped++; continue; }
       files++;
       totals[e.category] += lines;
+      if (e.category === 'source') {
+        const ext = extname(e.path).toLowerCase() || '(no extension)';
+        languages[ext] = (languages[ext] || 0) + lines;
+      }
       const dk = dirKey(e.path);
       dirs[dk] = (dirs[dk] || 0) + lines;
       if (manifestText.has(e.sha)) deps += countDeps(e.path, manifestText.get(e.sha));
       fileLines.set(e.path, { lines, category: e.category });
     }
     totals.total = CATEGORIES.reduce((s, c) => s + totals[c], 0);
-    const point = { label: p.label, date: isoDate(p.time), time: p.time, commit: p.commit, totals, deps, files, skipped, dirs };
+    const point = { label: p.label, date: isoDate(p.time), time: p.time, commit: p.commit, totals, deps, files, skipped, dirs, languages };
     if (i === 0 || i >= points.length - 2) Object.defineProperty(point, 'fileLines', { value: fileLines, enumerable: false });
     return point;
   });

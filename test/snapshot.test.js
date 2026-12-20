@@ -280,3 +280,12 @@ test('growth leaders rank net changes and exclude shrinking paths', async () => 
   const after = { dirs: { src: 9, docs: 1 }, fileLines: new Map([['a', { lines: 2 }], ['b', { lines: 4 }]]) };
   assert.deepEqual(growthLeaders(before, after), { folders: [{ path: 'src', delta: 4 }], files: [{ path: 'b', delta: 4 }] });
 });
+
+test('snapshot counts source lines by extension without tests or docs', () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, { 'src/a.js': lines(3), 'src/b.py': lines(2), 'test/a.js': lines(4), 'README.md': lines(5) });
+    const p = snapshot(r.dir, cfg, { by: 'commit' }).points.at(-1);
+    assert.deepEqual(p.languages, { '.js': 3, '.py': 2 });
+  } finally { r.cleanup(); }
+});
