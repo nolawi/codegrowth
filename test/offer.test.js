@@ -3,20 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { main } from '../src/cli.js';
+import { run } from './helpers.js';
 import { DAY, FixtureRepo, lines, T0 } from './fixture.js';
-
-async function cli(args, cwd, { tty = false, env = {} } = {}) {
-  let stdout = '';
-  let stderr = '';
-  const io = {
-    cwd,
-    env,
-    stdout: { isTTY: tty, write: (s) => { stdout += s; } },
-    stderr: { write: (s) => { stderr += s; } },
-  };
-  const code = await main(args, io);
-  return { code, stdout, stderr };
-}
 
 function repo() {
   const r = new FixtureRepo();
@@ -28,10 +16,10 @@ function repo() {
 test('snapshot --json reports whether the README has a block', async () => {
   const r = repo();
   try {
-    let { stdout } = await cli(['snapshot', '--json'], r.dir);
+    let { stdout } = await run(['snapshot', '--json'], r.dir);
     assert.deepEqual(JSON.parse(stdout).readme, { file: 'README.md', exists: true, block: 'missing', offer: true });
-    await cli(['readme', '--no-svg'], r.dir);
-    ({ stdout } = await cli(['snapshot', '--json'], r.dir));
+    await run(['readme', '--no-svg'], r.dir);
+    ({ stdout } = await run(['snapshot', '--json'], r.dir));
     assert.equal(JSON.parse(stdout).readme.block, 'present');
   } finally { r.cleanup(); }
 });
@@ -39,12 +27,12 @@ test('snapshot --json reports whether the README has a block', async () => {
 test('snapshot prints the README tip only on a terminal, outside CI, when there is no block', async () => {
   const r = repo();
   try {
-    assert.match((await cli(['snapshot'], r.dir, { tty: true })).stdout, /Tip: run "codegrowth readme" to keep this chart in README\.md/);
-    assert.doesNotMatch((await cli(['snapshot'], r.dir)).stdout, /Tip:/);
-    assert.doesNotMatch((await cli(['snapshot'], r.dir, { tty: true, env: { GITHUB_ACTIONS: 'true' } })).stdout, /Tip:/);
-    assert.doesNotMatch((await cli(['snapshot'], r.dir, { tty: true, env: { CI: '1' } })).stdout, /Tip:/);
-    await cli(['readme', '--no-svg'], r.dir);
-    assert.doesNotMatch((await cli(['snapshot'], r.dir, { tty: true })).stdout, /Tip:/);
+    assert.match((await run(['snapshot'], r.dir, { tty: true })).stdout, /Tip: run "codegrowth readme" to keep this chart in README\.md/);
+    assert.doesNotMatch((await run(['snapshot'], r.dir)).stdout, /Tip:/);
+    assert.doesNotMatch((await run(['snapshot'], r.dir, { tty: true, env: { GITHUB_ACTIONS: 'true' } })).stdout, /Tip:/);
+    assert.doesNotMatch((await run(['snapshot'], r.dir, { tty: true, env: { CI: '1' } })).stdout, /Tip:/);
+    await run(['readme', '--no-svg'], r.dir);
+    assert.doesNotMatch((await run(['snapshot'], r.dir, { tty: true })).stdout, /Tip:/);
   } finally { r.cleanup(); }
 });
 
@@ -52,14 +40,14 @@ test('readme --decline saves offer: false, keeps other settings and writes no bl
   const r = repo();
   try {
     r.write({ '.codegrowth.json': JSON.stringify({ points: 6, readme: { rows: 3 } }) });
-    const { code, stdout } = await cli(['readme', '--decline'], r.dir);
+    const { code, stdout } = await run(['readme', '--decline'], r.dir);
     assert.equal(code, 0);
     assert.match(stdout, /offer": false/);
     assert.deepEqual(JSON.parse(readFileSync(join(r.dir, '.codegrowth.json'), 'utf8')), { points: 6, readme: { rows: 3, offer: false } });
     assert.equal(readFileSync(join(r.dir, 'README.md'), 'utf8'), '# Demo\n');
     assert.ok(!existsSync(join(r.dir, '.codegrowth')));
-    assert.doesNotMatch((await cli(['snapshot'], r.dir, { tty: true })).stdout, /Tip:/);
-    assert.equal(JSON.parse((await cli(['snapshot', '--json'], r.dir)).stdout).readme.offer, false);
+    assert.doesNotMatch((await run(['snapshot'], r.dir, { tty: true })).stdout, /Tip:/);
+    assert.equal(JSON.parse((await run(['snapshot', '--json'], r.dir)).stdout).readme.offer, false);
   } finally { r.cleanup(); }
 });
 
@@ -68,12 +56,12 @@ test('readme --decline names a broken config file and leaves it unchanged', asyn
   try {
     const cfgPath = join(r.dir, '.codegrowth.json');
     r.write({ '.codegrowth.json': '{bad' });
-    await assert.rejects(() => cli(['readme', '--decline'], r.dir), /could not read .*\.codegrowth\.json:/);
+    await assert.rejects(() => run(['readme', '--decline'], r.dir), /could not read .*\.codegrowth\.json:/);
     assert.equal(readFileSync(cfgPath, 'utf8'), '{bad');
 
     const otherPath = join(r.dir, 'other.json');
     r.write({ 'other.json': '{broken' });
-    await assert.rejects(() => cli(['readme', '--decline', '-c', otherPath], r.dir), /could not read .*other\.json:/);
+    await assert.rejects(() => run(['readme', '--decline', '-c', otherPath], r.dir), /could not read .*other\.json:/);
     assert.equal(readFileSync(otherPath, 'utf8'), '{broken');
   } finally { r.cleanup(); }
 });
@@ -90,7 +78,7 @@ test('a shallow clone is reported in JSON and warned about on stderr', async () 
     const io = { cwd: dest, env: {}, stdout: { write() {} }, stderr: { write: (s) => { stderr += s; } } };
     assert.equal(await main(['snapshot'], io), 0);
     assert.match(stderr, /shallow.*git fetch --unshallow/);
-    assert.equal(JSON.parse((await cli(['snapshot', '--json'], dest)).stdout).shallow, true);
-    assert.equal(JSON.parse((await cli(['snapshot', '--json'], r.dir)).stdout).shallow, false);
+    assert.equal(JSON.parse((await run(['snapshot', '--json'], dest)).stdout).shallow, true);
+    assert.equal(JSON.parse((await run(['snapshot', '--json'], r.dir)).stdout).shallow, false);
   } finally { r.cleanup(); rmSync(dest, { recursive: true, force: true }); }
 });

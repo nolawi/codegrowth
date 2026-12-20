@@ -6,23 +6,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FixtureRepo, lines, T0 } from './fixture.js';
 import { main } from '../src/cli.js';
+import { hook } from './helpers.js';
 import { loadHistory } from '../src/ai.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-async function hook(event, repo, stateDir, sessionId = 's1') {
-  let stdout = '';
-  let stderr = '';
-  const io = {
-    cwd: repo.dir,
-    stateDir,
-    stdinText: JSON.stringify({ session_id: sessionId, cwd: repo.dir, hook_event_name: event }),
-    stdout: { write: (s) => { stdout += s; } },
-    stderr: { write: (s) => { stderr += s; } },
-  };
-  const code = await main(['hook', event], io);
-  return { code, stdout, stderr, json: stdout.trim() ? JSON.parse(stdout) : null };
-}
 
 function setup(config = { session: { maxLines: 100 } }) {
   const r = new FixtureRepo();
