@@ -4,24 +4,11 @@ import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FixtureRepo, lines, T0, DAY } from './fixture.js';
-import { main } from '../src/cli.js';
 import { loadConfig } from '../src/config.js';
 import { aiReport, recentCommits, recordSession, loadHistory, historyPath, aiHeadline, formatAi } from '../src/ai.js';
-import { run } from './helpers.js';
+import { run, hook } from './helpers.js';
 
 const CLAUDE = 'feat: add b\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>';
-
-async function hook(event, repo, stateDir, sessionId = 's1') {
-  let stdout = '';
-  const io = {
-    cwd: repo.dir,
-    stateDir,
-    stdinText: JSON.stringify({ session_id: sessionId, cwd: repo.dir }),
-    stdout: { write: (s) => { stdout += s; } },
-    stderr: { write: () => {} },
-  };
-  return { code: await main(['hook', event], io), stdout };
-}
 
 function repoWithHistory() {
   const r = new FixtureRepo();
