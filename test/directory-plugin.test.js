@@ -169,3 +169,35 @@ test('directory plugin skills ask before running codegrowth', () => {
     assert.match(text, /Run nothing until they say yes/);
   }
 });
+
+// docs/RELEASING.md step 6 lists every finding the directory policy check
+// refused (#248). The cases above cover most of them in place; this one
+// guards the list as a whole so a new file or folder cannot slip past:
+// a README at any depth, link fields creeping back into plugin.json, or a
+// skill/agent telling Claude to run some other tool or package (#240).
+test('directory plugin guards every refused finding from RELEASING step 6', () => {
+  // 162dea9 was refused for a README.md; no README at any depth or casing.
+  for (const f of files) {
+    assert.ok(!/(^|\/)readme(\.|$)/i.test(f), `${f}: README in directory-plugin/`);
+  }
+  // homepage, privacyPolicyUrl and author.url were refused as web
+  // addresses outside link fields.
+  const plugin = JSON.parse(read('directory-plugin/.claude-plugin/plugin.json'));
+  assert.equal(plugin.homepage, undefined, 'plugin.json: homepage');
+  assert.equal(plugin.privacyPolicyUrl, undefined, 'plugin.json: privacyPolicyUrl');
+  assert.equal(plugin.author?.url, undefined, 'plugin.json: author.url');
+  // "Run a little-known package" (#240): the only command a skill or agent
+  // may put in backticks to be run is `codegrowth` itself. Naming other
+  // tools so the user can choose is fine; instructing Claude to run them
+  // is not, so any other backticked command line fails here.
+  const md = files.filter((f) => f.endsWith('.md'));
+  for (const f of md) {
+    for (const [, cmd] of read(`directory-plugin/${f}`).matchAll(/`([a-z][\w-]*(?:\s+--?[\w-]+(?:[ =]\S+)?)+)`/g)) {
+      assert.ok(cmd.startsWith('codegrowth '), `${f}: runs another tool: ${cmd}`);
+    }
+    assert.ok(
+      !/\b(run|execute|invoke)\s+(the\s+|each\s+|every\s+)?(other\s+)?(analy[sz]ers?|tools?|packages?)\b/i.test(read(`directory-plugin/${f}`)),
+      `${f}: instructs running other tools`,
+    );
+  }
+});
