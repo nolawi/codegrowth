@@ -7,7 +7,7 @@ const MANIFESTS = [
   [/(^|\/)pyproject\.toml$/, countPyproject],
   [/(^|\/)Pipfile$/, (t) => countTomlSections(t, /^\[(dev-)?packages\]$/)],
   [/(^|\/)go\.mod$/, countGoMod],
-  [/(^|\/)Cargo\.toml$/, (t) => countTomlSections(t, /^\[(dev-|build-)?dependencies\]$|^\[target\..*dependencies\]$/)],
+  [/(^|\/)Cargo\.toml$/, countCargo],
   [/(^|\/)Gemfile$/, (t) => (t.match(/^\s*gem\s+['"]/gm) || []).length],
   [/(^|\/)composer\.json$/, (t) => countJsonKeys(t, ['require', 'require-dev'], (k) => k !== 'php' && !k.startsWith('ext-'))],
   [/(^|\/)pubspec\.yaml$/, countPubspec],
@@ -62,13 +62,19 @@ function countGoMod(text) {
   return n;
 }
 
-export function tomlSectionKeys(text, header) {
+// Keys inside the sections matching `header`. When `entryHeader` is given, a
+// table header it matches (e.g. Cargo's [dependencies.serde]) is one entry,
+// named by its first capture group, and its own keys are not counted.
+export function tomlSectionKeys(text, header, entryHeader) {
   const keys = [];
   let inSection = false;
   for (const raw of text.split(/\r?\n/)) {
     const l = raw.replace(/#.*/, '').trim();
-    if (l.startsWith('[')) inSection = header.test(l);
-    else if (inSection) {
+    if (l.startsWith('[')) {
+      inSection = header.test(l);
+      const entry = entryHeader?.exec(l);
+      if (entry) keys.push(entry[1].replace(/^["']|["']$/g, ''));
+    } else if (inSection) {
       const m = /^([A-Za-z0-9_.-]+)\s*=/.exec(l);
       if (m) keys.push(m[1]);
     }
@@ -76,8 +82,17 @@ export function tomlSectionKeys(text, header) {
   return keys;
 }
 
-function countTomlSections(text, header) {
-  return tomlSectionKeys(text, header).length;
+function countTomlSections(text, header, entryHeader) {
+  return tomlSectionKeys(text, header, entryHeader).length;
+}
+
+// [dependencies], [dev-dependencies], [build-dependencies] and their
+// [target.'cfg(..)'.*] forms, plus one entry per [dependencies.name] table.
+// [workspace.dependencies] only pins versions, so it is not counted.
+function countCargo(text) {
+  const section = String.raw`^\[\s*(?:target\s*\.\s*(?:"[^"]+"|'[^']+'|[\w-]+)\s*\.\s*)?(?:dev-|build-)?dependencies`;
+  return countTomlSections(text, new RegExp(section + String.raw`\s*\]$`),
+    new RegExp(section + String.raw`\s*\.\s*([\w-]+|"[^"]+"|'[^']+')\s*\]$`));
 }
 
 function countPyproject(text) {
