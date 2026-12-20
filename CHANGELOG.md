@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Limit snapshot history with the `window` setting or `--since` (#97).
 - List the folders and files with the most net growth (#75).
 - Show source line mix by extension (#81).
+- Document settings and their overrides in one reference (#91).
 
 ### Changed
 
