@@ -1,3 +1,4 @@
+import { testRatio } from './alerts.js';
 import { extname } from 'node:path';
 import { firstParentLog, tagsOnHead, lsTree, readBlobs, isGitRepo, hasCommits, repoRoot, isShallow } from './git.js';
 import { classify, countLines, CATEGORIES } from './classify.js';
@@ -239,7 +240,7 @@ export function snapshot(cwd, config, overrides = {}) {
       fileLines.set(e.path, { lines, category: e.category });
     }
     totals.total = CATEGORIES.reduce((s, c) => s + totals[c], 0);
-    const point = { label: p.label, date: isoDate(p.time), time: p.time, commit: p.commit, totals, deps, files, skipped, dirs, languages };
+    const point = { label: p.label, date: isoDate(p.time), time: p.time, commit: p.commit, totals, testRatio: testRatio(totals), deps, files, skipped, dirs, languages };
     if (i === 0 || i >= points.length - 2) Object.defineProperty(point, 'fileLines', { value: fileLines, enumerable: false });
     return point;
   });

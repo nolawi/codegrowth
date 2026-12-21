@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig, starterConfig, CONFIG_FILE, HISTORY_WINDOWS, insideRepo } from './config.js';
 import { snapshot } from './snapshot.js';
 import { writeReadme, readmeStatus } from './readme.js';
-import { computeAlerts, formatAlerts } from './alerts.js';
+import { computeAlerts, formatAlerts, testRatio } from './alerts.js';
 import { pruneReport } from './prune.js';
 import { diffCommits, diffMarkdown } from './diff.js';
 import { repoRoot } from './git.js';
@@ -178,12 +178,17 @@ export function snapshotTable(snap) {
   const depNote = depDelta ? '\nDependencies: ' + (depDelta > 0 ? '+' : '') + fmtNum(depDelta) + ' since ' + snap.points.at(-2).label : '';
   return `${textTable(['point', 'source', 'tests', 'docs', 'config', 'total', 'deps'], rows)}\n\n${summary}` + depNote;
   const prior = snap.points.at(-2)?.languages || {};
+
   const languages = Object.entries(last.languages || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const mix = languages.map(([ext, lines]) => `${ext}: ${fmtNum(lines)} (${lines - (prior[ext] || 0) >= 0 ? '+' : ''}${fmtNum(lines - (prior[ext] || 0))})`);
   for (const [ext, lines] of Object.entries(prior)) {
     if (!(ext in (last.languages || {}))) mix.push(`${ext}: 0 (-${fmtNum(lines)})`);
   }
-  return `${textTable(['point', 'source', 'tests', 'docs', 'config', 'total', 'deps'], rows)}\n\n${summary}`
+  const ratio = testRatio(last.totals);
+  const previous = snap.points.length > 1 ? testRatio(snap.points.at(-2).totals) : null;
+  const ratioNote = ratio === null ? '' : `\nTests: ${ratio.toFixed(2)} per source line`
+    + (previous === null ? '' : `, ${ratio < previous ? 'down' : ratio > previous ? 'up' : 'unchanged'}` + (ratio === previous ? '' : ` from ${previous.toFixed(2)}`));
+  return `${textTable(['point', 'source', 'tests', 'docs', 'config', 'total', 'deps'], rows)}\n\n${summary}` + ratioNote
     + (mix.length ? `\nSource by extension${snap.points.length > 1 ? ' (change since previous point)' : ''}: ${mix.join(', ')}` : '');
 }
 

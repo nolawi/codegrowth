@@ -1,5 +1,9 @@
 import { fmtPct, pctChange, fmtSigned } from './format.js';
 
+export function testRatio(totals) {
+  return totals.source > 0 ? totals.tests / totals.source : null;
+}
+
 function median(xs) {
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
@@ -117,6 +121,19 @@ export function computeAlerts(snap, t) {
         data: { testsPct: pTests, sourcePct: pSource, testsDelta: dTests, sourceDelta: dSource },
       });
     }
+  }
+
+  // Compare absolute changes in tests per source line; no ratio exists without source.
+  const previousRatio = testRatio(prev.totals);
+  const currentRatio = testRatio(last.totals);
+  const maxDrop = t.maxTestRatioDrop ?? 0.1;
+  if (maxDrop > 0 && previousRatio !== null && currentRatio !== null
+      && previousRatio - currentRatio > maxDrop) {
+    alerts.push({
+      id: 'test-ratio-drop',
+      message: `Tests: ${currentRatio.toFixed(2)} per source line, down from ${previousRatio.toFixed(2)} ${since}.`,
+      data: { previousRatio, currentRatio, drop: previousRatio - currentRatio },
+    });
   }
 
   // 4. One directory accounts for most of the latest growth.

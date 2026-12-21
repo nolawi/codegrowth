@@ -25,6 +25,7 @@ them; see the [CLI reference](cli.md).
 | `readme.offer` | `true` | `readme.offer` | — | — |
 | `alerts.maxGrowthPct` | `25` | `alerts.maxGrowthPct` | — | — |
 | `alerts.baselineFactor` | `2` | `alerts.baselineFactor` | — | — |
+| `alerts.maxTestRatioDrop` | `0.1` | Absolute drop in tests per source line; 0 disables | — | — |
 | `alerts.testsVsSourceFactor` | `1.5` | `alerts.testsVsSourceFactor` | — | — |
 | `alerts.concentrationPct` | `60` | `alerts.concentrationPct` | — | — |
 | `alerts.minLines` | `200` | `alerts.minLines` | — | — |

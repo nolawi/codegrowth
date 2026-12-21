@@ -136,3 +136,13 @@ test('the chart marks unusual points in both styles', () => {
   }
   assert.doesNotMatch(growthChartSvg(points, 'light'), /stroke-dasharray/);
 });
+
+test('test ratios report a material absolute drop and skip missing source', () => {
+  const points = [pt('before', { source: 100, tests: 50 }), pt('after', { source: 200, tests: 50 })];
+  const alert = computeAlerts({ points }, T).find((a) => a.id === 'test-ratio-drop');
+  assert.match(alert.message, /0.25 per source line, down from 0.50/);
+  assert.equal(alert.data.drop, 0.25);
+  assert.equal(computeAlerts({ points }, { ...T, maxTestRatioDrop: 0 }).some((a) => a.id === 'test-ratio-drop'), false);
+  points[1] = pt('empty', { tests: 50 });
+  assert.equal(computeAlerts({ points }, T).some((a) => a.id === 'test-ratio-drop'), false);
+});

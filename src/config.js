@@ -47,7 +47,7 @@ export const HISTORY_WINDOWS = Object.freeze({
   all: { days: Infinity },
 });
 
-export const ALERT_IDS = ['growth-spike', 'above-baseline', 'tests-outpace-source', 'concentrated-growth', 'deps-jump', 'unusual-growth'];
+export const ALERT_IDS = ['growth-spike', 'above-baseline', 'tests-outpace-source', 'test-ratio-drop', 'concentrated-growth', 'deps-jump', 'unusual-growth'];
 
 export const DEFAULT_CONFIG = Object.freeze({
   // How many points to sample from history, and how to space them:
@@ -88,6 +88,8 @@ export const DEFAULT_CONFIG = Object.freeze({
     baselineFactor: 2,
     // Tests grew this many times faster than source over the window.
     testsVsSourceFactor: 1.5,
+    // Alert when tests per source line drop by more than this amount (0 = off).
+    maxTestRatioDrop: 0.1,
     // One directory accounts for at least this % of the latest growth.
     concentrationPct: 60,
     // Ignore changes smaller than this many lines...

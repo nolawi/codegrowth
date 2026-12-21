@@ -48,6 +48,7 @@
       "properties": {
         "maxGrowthPct": { "type": "number", "minimum": 0, "default": 25, "description": "Flag growth above this percentage in the latest interval." },
         "baselineFactor": { "type": "number", "minimum": 0, "default": 2, "description": "Flag growth above this multiple of the usual pace." },
+        "maxTestRatioDrop": { "type": "number", "minimum": 0, "default": 0.1, "description": "Flag an absolute drop in tests per source line; 0 disables." },
         "testsVsSourceFactor": { "type": "number", "minimum": 0, "default": 1.5, "description": "Flag tests growing this many times faster than source." },
         "concentrationPct": { "type": "number", "minimum": 0, "default": 60, "description": "Flag a directory with at least this percentage of the latest growth." },
         "minLines": { "type": "number", "minimum": 0, "default": 200, "description": "Minimum change in lines for growth alerts." },
@@ -57,7 +58,7 @@
         "disable": {
           "type": "array",
           "description": "Alert IDs to turn off.",
-          "items": { "type": "string", "enum": ["growth-spike", "above-baseline", "tests-outpace-source", "concentrated-growth", "deps-jump", "unusual-growth"] },
+          "items": { "type": "string", "enum": ["growth-spike", "above-baseline", "tests-outpace-source", "test-ratio-drop", "concentrated-growth", "deps-jump", "unusual-growth"] },
           "default": []
         }
       }
