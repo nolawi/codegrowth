@@ -1,3 +1,4 @@
+import { sourceSizes } from './size.js';
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { startSession, loadSession, saveSession, endSession, measureSession, sessionSummary, sessionLimit, sessionWarningsOff, trackingOff } from './session.js';
 import { isGitRepo, hasCommits, isShallow } from './git.js';
@@ -268,6 +269,7 @@ export function formatPrune(r) {
   };
   if (r.since) section(`Biggest additions since ${r.since}`, r.biggestAdditions, (a) => `+${fmtNum(a.delta).padEnd(5)} ${a.path}${a.isNew ? ' (new)' : ''}`);
   section(`Duplicate files (${fmtNum(r.totals.duplicateFileLines)} redundant lines)`, r.duplicateFiles, (d) => `${String(d.lines).padStart(5)} lines  ${d.paths.join(' = ')}`);
+  if (r.largeDuplicates?.length) section('Large source files with duplicated blocks', r.largeDuplicates, (f) => `${fmtNum(f.lines)} lines  ${f.path}`);
   section('Duplicated blocks', r.duplicateBlocks, (b) => `${String(b.lines).padStart(5)} lines  ${b.occurrences.map((o) => `${o.path}:${o.start}-${o.end}`).join('  ~  ')}`);
   section('Files nothing seems to import (verify before removing)', r.unreferencedFiles, (f) => `${String(f.lines).padStart(5)} lines  ${f.path}`);
   section('Dependencies nothing seems to import', r.unusedDependencies, (d) => `${d.name}  (${d.manifest} ${d.field})`);
@@ -294,15 +296,18 @@ const commands = {
 
   async snapshot(argv, io) {
     const { snap, opts, config, cwd } = takeSnapshot(argv, io);
+    const sizes = sourceSizes(snap);
     const root = repoRoot(cwd);
     const readme = readmeStatus(root, config);
     // Only with "ai": { "track": true }: the share of growth from Claude Code sessions.
     const ai = config.ai.track ? aiReport(root, config) : null;
     if (opts.json) {
-      out(io, JSON.stringify({ ...snap, readme, ...(ai ? { ai } : {}) }, null, 2));
+      out(io, JSON.stringify({ ...snap, readme, sourceSizes: sizes, ...(ai ? { ai } : {}) }, null, 2));
       return 0;
     }
     out(io, snapshotTable(snap));
+    if (sizes.largest.length) out(io, 'Largest source files: ' + sizes.largest.map((f) => `${f.path} (${fmtNum(f.lines)})`).join(', '));
+    if (sizes.doubled.length) out(io, 'Doubled since previous point: ' + sizes.doubled.map((f) => `${f.path} (${fmtNum(f.previous)} → ${fmtNum(f.lines)})`).join(', '));
     if (ai) out(io, aiHeadline(ai));
     warnShallow(snap, io);
     const env = io.env || process.env;

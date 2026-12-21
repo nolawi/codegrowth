@@ -1,3 +1,4 @@
+import { sourceSizes } from './size.js';
 // "Tree shake" suggestions: places where the codebase could likely shrink.
 // Suggests only; nothing here deletes or edits files.
 //
@@ -513,6 +514,11 @@ export function pruneReport(root, config, { snapshot: snap, limit = 10 } = {}) {
       duplicateBlockLines: blocks.reduce((s, b) => s + b.lines, 0),
     },
   };
+  const sizes = sourceSizes(snap);
+  const duplicatePaths = new Set(blocks.flatMap((b) => b.occurrences.map((o) => o.path)));
+  const candidates = new Map([...sizes.largest, ...sizes.doubled].map((f) => [f.path, f]));
+  report.largeDuplicates = [...candidates.values()].filter((f) => duplicatePaths.has(f.path))
+    .sort((a, b) => b.lines - a.lines || a.path.localeCompare(b.path)).slice(0, limit);
   if (snap && snap.points.length > 1) {
     const first = snap.points[0].fileLines;
     const last = snap.points[snap.points.length - 1].fileLines;
