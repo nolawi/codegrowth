@@ -282,3 +282,22 @@ test('snapshot counts source lines by extension without tests or docs', () => {
     assert.deepEqual(p.languages, { '.js': 3, '.py': 2 });
   } finally { r.cleanup(); }
 });
+
+test('snapshot rates normalize uneven intervals and handle equal timestamps', async () => {
+  const { growthRates } = await import('../src/rates.js');
+  const points = [
+    { label: 'a', time: 0, totals: { total: 10 } },
+    { label: 'b', time: 14 * DAY, totals: { total: 30 } },
+    { label: 'c', time: 14 * DAY, totals: { total: 25 } },
+  ];
+  assert.deepEqual(growthRates(points, 'week').map((r) => r.rate), [10, null]);
+  assert.deepEqual(growthRates(points, 'month').map((r) => r.rate), [20 * 30 / 14, null]);
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, { 'a.js': lines(10) });
+    r.commit(T0 + 7 * DAY, { 'a.js': lines(20) });
+    const result = await run(['snapshot', '--by', 'week', '--rate', 'week', '--json'], r.dir);
+    assert.equal(JSON.parse(result.stdout).rates.at(-1).rate, 10);
+    await assert.rejects(run(['snapshot', '--rate', 'year'], r.dir), /--rate must be/);
+  } finally { r.cleanup(); }
+});

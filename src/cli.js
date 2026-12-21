@@ -1,3 +1,4 @@
+import { growthRates } from './rates.js';
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { startSession, loadSession, saveSession, endSession, measureSession, sessionSummary, sessionLimit, sessionWarningsOff, trackingOff } from './session.js';
 import { isGitRepo, hasCommits, isShallow } from './git.js';
@@ -25,6 +26,7 @@ Commands:
                                                     how to space points
                          --points <n>               how many points (default 8)
                          --since <window>           history window: 1w, 1mo, 3mo, 6mo, 1y, all
+                         --rate week|month          show net lines per period
                          --json                     print JSON
   readme               Write the codegrowth block into README.md (between markers)
                          --file <path>              markdown file (default README.md)
@@ -293,16 +295,23 @@ const commands = {
   },
 
   async snapshot(argv, io) {
-    const { snap, opts, config, cwd } = takeSnapshot(argv, io);
+    const { snap, opts, config, cwd } = takeSnapshot(argv, io, { rate: 'string' });
+    if (opts.rate !== undefined && !['week', 'month'].includes(opts.rate)) throw new Error('--rate must be week or month');
+    const rates = opts.rate ? growthRates(snap.points, opts.rate) : null;
     const root = repoRoot(cwd);
     const readme = readmeStatus(root, config);
     // Only with "ai": { "track": true }: the share of growth from Claude Code sessions.
     const ai = config.ai.track ? aiReport(root, config) : null;
     if (opts.json) {
-      out(io, JSON.stringify({ ...snap, readme, ...(ai ? { ai } : {}) }, null, 2));
+      out(io, JSON.stringify({ ...snap, readme, ...(rates ? { rates } : {}), ...(ai ? { ai } : {}) }, null, 2));
       return 0;
     }
     out(io, snapshotTable(snap));
+    if (rates?.length) {
+      out(io, 'Net lines per ' + opts.rate + ': ' + rates.map((r) =>
+        r.to + ' ' + (r.rate === null ? 'n/a' : (r.rate >= 0 ? '+' : '') + fmtNum(Math.round(r.rate)))
+      ).join(', '));
+    }
     if (ai) out(io, aiHeadline(ai));
     warnShallow(snap, io);
     const env = io.env || process.env;
