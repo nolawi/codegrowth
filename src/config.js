@@ -76,6 +76,7 @@ export const DEFAULT_CONFIG = Object.freeze({
     chart: 'line',
     svgDir: '.codegrowth',
     rows: 5,
+    leaders: false,
     // Show the most important growth alert as a note under the summary.
     alerts: true,
     // Offer to add the block (skill question, CLI tip) when the README has none.
@@ -215,6 +216,7 @@ function validate(c) {
   if (!insideRepo(c.readme?.svgDir)) problems.push('"readme.svgDir" must be a relative path inside the repository');
   if (typeof c.readme?.sparkline !== 'boolean') problems.push('"readme.sparkline" must be true or false');
   if (!['line', 'area'].includes(c.readme?.chart)) problems.push('"readme.chart" must be "line" or "area"');
+  if (typeof c.readme?.leaders !== 'boolean') problems.push('"readme.leaders" must be true or false');
   if (!Number.isInteger(c.readme?.rows) || c.readme.rows < 1) problems.push('"readme.rows" must be a whole number of 1 or more');
   if (typeof c.readme?.alerts !== 'boolean') problems.push('"readme.alerts" must be true or false');
   if (typeof c.readme?.offer !== 'boolean') problems.push('"readme.offer" must be true or false');

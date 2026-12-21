@@ -174,9 +174,12 @@ export function snapshotTable(snap) {
   const since = snap.points.length > 1 ? `, ${fmtPct(pctChange(first.totals.total, last.totals.total))} since ${first.label}` : '';
   const spark = snap.points.length > 1 ? `${sparkText(snap.points.map((p) => p.totals.total))}  ` : '';
   const summary = `${spark}${fmtNum(last.totals.total)} lines in ${last.files} files${since} (by ${snap.by})`;
+  const leaders = ['folders', 'files'].map((key) => {
+    const items = snap.leaders?.[key] || [];
+    return items.length ? '\nGrowing ' + key + ': ' + items.map((v) => v.path + ' (+' + fmtNum(v.delta) + ')').join(', ') : '';
+  }).join('');
   const depDelta = snap.points.length > 1 ? last.deps - snap.points.at(-2).deps : 0;
   const depNote = depDelta ? '\nDependencies: ' + (depDelta > 0 ? '+' : '') + fmtNum(depDelta) + ' since ' + snap.points.at(-2).label : '';
-  return `${textTable(['point', 'source', 'tests', 'docs', 'config', 'total', 'deps'], rows)}\n\n${summary}` + depNote;
   const prior = snap.points.at(-2)?.languages || {};
   const languages = Object.entries(last.languages || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const mix = languages.map(([ext, lines]) => `${ext}: ${fmtNum(lines)} (${lines - (prior[ext] || 0) >= 0 ? '+' : ''}${fmtNum(lines - (prior[ext] || 0))})`);
@@ -184,6 +187,7 @@ export function snapshotTable(snap) {
     if (!(ext in (last.languages || {}))) mix.push(`${ext}: 0 (-${fmtNum(lines)})`);
   }
   return `${textTable(['point', 'source', 'tests', 'docs', 'config', 'total', 'deps'], rows)}\n\n${summary}`
+    + leaders + depNote
     + (mix.length ? `\nSource by extension${snap.points.length > 1 ? ' (change since previous point)' : ''}: ${mix.join(', ')}` : '');
 }
 
