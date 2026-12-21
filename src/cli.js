@@ -1,3 +1,4 @@
+import { churnByPeriod, churnBars } from './churn.js';
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { startSession, loadSession, saveSession, endSession, measureSession, sessionSummary, sessionLimit, sessionWarningsOff, trackingOff } from './session.js';
 import { isGitRepo, hasCommits, isShallow } from './git.js';
@@ -25,6 +26,7 @@ Commands:
                                                     how to space points
                          --points <n>               how many points (default 8)
                          --since <window>           history window: 1w, 1mo, 3mo, 6mo, 1y, all
+                         --churn                    show added and removed lines
                          --json                     print JSON
   readme               Write the codegrowth block into README.md (between markers)
                          --file <path>              markdown file (default README.md)
@@ -293,16 +295,18 @@ const commands = {
   },
 
   async snapshot(argv, io) {
-    const { snap, opts, config, cwd } = takeSnapshot(argv, io);
+    const { snap, opts, config, cwd } = takeSnapshot(argv, io, { churn: 'boolean' });
+    const churn = opts.churn ? churnByPeriod(repoRoot(cwd), snap.points, config) : null;
     const root = repoRoot(cwd);
     const readme = readmeStatus(root, config);
     // Only with "ai": { "track": true }: the share of growth from Claude Code sessions.
     const ai = config.ai.track ? aiReport(root, config) : null;
     if (opts.json) {
-      out(io, JSON.stringify({ ...snap, readme, ...(ai ? { ai } : {}) }, null, 2));
+      out(io, JSON.stringify({ ...snap, readme, ...(churn ? { churn } : {}), ...(ai ? { ai } : {}) }, null, 2));
       return 0;
     }
     out(io, snapshotTable(snap));
+    if (churn?.length) out(io, `Churn (removed | added):\n${churnBars(churn)}`);
     if (ai) out(io, aiHeadline(ai));
     warnShallow(snap, io);
     const env = io.env || process.env;
