@@ -63,7 +63,7 @@ jobs:
       - run: npm install -g @anthropic-ai/claude-code
       # Checks the manifest, marketplace, skills, agent and hooks. No API calls.
       - run: claude plugin validate . --strict
-      - run: claude plugin validate directory-plugin --strict
+      - run: claude plugin validate directory-plugin --profile directory --strict
       # The plugin directory's file rules (count, sizes, binaries, names).
       - run: node scripts/check-plugin-folder.js
 
