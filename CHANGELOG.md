@@ -7,9 +7,23 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - The Release workflow now checks for lines lost in merges since the previous tag before tagging, via `scripts/check-lost-lines.js` (#243).
+- Guard every directory-policy refusal from docs/RELEASING.md step 6 in tests: no README at any depth in `directory-plugin/`, no `homepage`/`privacyPolicyUrl`/`author.url` in its plugin.json, and no skill or agent instructing Claude to run another tool or package (#248).
+- Document settings and their overrides in one reference (#91).
+- Show dependency history and changes separately (#76).
+- Show source line mix by extension (#81).
+
+### Changed
+
+- The directory plugin's skills ask the user before they run the `codegrowth` command at all (#240).
+- The directory plugin's snapshot skill no longer saves a setting when the user turns down the README chart and no longer points to the GitHub Action. Both directory skills say that they only use a `codegrowth` command already on the machine, add nothing, and that the commands stay local (#240).
+
+## [0.4.0] - 2026-12-19
+
+### Added
+
+- Cover session setting limits and disabled repository paths in unit tests (#222).
 - Respect Linguist generated, vendored and documentation attributes in snapshots, diffs and prune (#206).
 - Document all CLI exit codes in one place, with a CI example (#194).
-
 - A [JSON Schema](schema/codegrowth.schema.json) for `.codegrowth.json`. `codegrowth init` now includes `$schema` for editor autocomplete and typo checks (#54).
 - `session.minRepoLines`: no session warnings in repos with fewer counted lines than that at session start, such as a fresh project or a scratch folder. Off at 0 (#95).
 - `codegrowth help <command>` and `codegrowth <command> --help` now show that command’s usage and options (#149).
@@ -17,12 +31,17 @@ All notable changes to this project are documented here. The format follows [Kee
 - `prune` finds Go files nothing imports: packages under `internal/` that no file in the repo imports, matched against each `go.mod`'s module path. Packages outside `internal/`, `package main`, `cmd/`, `testdata/`, test helper packages and build-tagged files are never flagged. Rust is not covered yet (#34).
 - Dependency counts for Maven projects (`pom.xml`): each `<dependency>` counts once; those inside `<dependencyManagement>` (which only pins versions) or a `<plugin>`, and commented-out ones, don't (#190).
 - Dependency counts for Gradle projects (`build.gradle` and `build.gradle.kts`), excluding buildscript dependencies and platform version pins (#191).
+- More test file names are counted as tests: Kotlin `*Tests.kt` and `*Spec.kt`, Scala `*Spec.scala`, `*Test.scala` and `*Suite.scala`, C# `*Test.cs`, Swift `*Test.swift` and Spock `*Spec.groovy` (#192).
+- README Contributors section with contributor avatars, and an optional line about starring the repo in the README and CONTRIBUTING.
+- Six SVG fixtures make README chart changes visible in review. CI also checks for overlapping labels in Chrome (#44).
+- `prune` finds unused Go modules and Rust crates: direct `go.mod` requires no `.go` file imports, and `[dependencies]` crates no `.rs` file uses (dev/build dependencies skipped) (#207).
 
 ### Changed
 
 - `prune --limit` now requires a whole number from 1 to 100 and `diff --threshold` a whole number greater than 0. The GitHub Action still accepts `threshold: 0` to always comment (#189).
 - codegrowth now needs Node 22 or newer (was 20). Node 20 is past its end of life and CI no longer tests it; on Node 20 the CLI and skills say to update, and the session hooks stay silent.
 - The contributor guide explains where to extend language support for classification, dependency counting, and prune checks (#195).
+- The directory plugin's prune skill no longer runs other analyzers (knip, depcheck, ts-prune, vulture); it only names them for the user (#240).
 - The directory plugin no longer ships a README. The Claude plugin directory kept refusing it for install steps it didn't contain, and the listing uses plugin.json's description.
 - The directory plugin's plugin.json drops `homepage`, and neither its README nor plugin.json names the README any more, after the Claude plugin directory refused both files again.
 - The directory plugin's README now only describes the two skills and the agent, and its plugin.json drops the `icon` path and the closing sentence about the command-line tool, after the Claude plugin directory still refused both files.
@@ -32,8 +51,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
-- `codegrowth readme --decline` now names the config file when `.codegrowth.json` (or `-c <file>`) cannot be read or parsed, matching `loadConfig`, and leaves the file untouched (#217).
+- Count all dependencies in pyproject.toml lists that contain package extras such as `requests[socks]` (#216).
+- Hand-written files that mention "generated by" in prose or comments near the top are no longer skipped; generated-header detection now checks only comment lines in the first 5 lines for explicit markers (#221).
 - Numbers from 999,500 to 999,999 now show as `1M` instead of `1000k` in tables and the README (#188).
+- Reject `readme.file`, `readme.svgDir`, and `readme --file` paths that are empty, absolute, or escape the repository root, and require `categories.*` entries to be strings (#220).
+- `codegrowth readme --decline` now names the config file when `.codegrowth.json` (or `-c <file>`) cannot be read or parsed, matching `loadConfig`, and leaves the file untouched (#217).
 
 ## [0.3.0] - 2026-12-10
 
@@ -49,6 +71,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - The directory plugin's README, skills and agent no longer name a package manager, give setup steps or include web addresses, which the Claude plugin directory refuses. When the command-line tool is missing, Claude now points to the plugin's homepage. A test keeps those words out (#163).
+- The directory plugin's plugin.json no longer names npm or has a `repository` address, which the Claude plugin directory refuses, and its `privacyPolicyUrl` now points to a new privacy policy page on the codegrowth site (#164).
 - Added dependency-count tests for Dart pubspecs, Pipfiles, Gemfiles, and Composer manifests (#39).
 - This repo's README refresh now opens a pull request that merges itself once CI passes, instead of pushing to `main`, because `main` requires CI to pass. The published action's `commit: true` is unchanged.
 - Added CLI tests for invalid arguments, missing Git history and configuration files, and hook diagnostics (#38).
@@ -57,6 +80,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Report unknown top-level keys (with typo hints) and validate `session.enabled`, `session.maxLines`, `readme.rows`, `readme.sparkline`, `readme.alerts`, `maxFileBytes`, and `ignore` string entries in `.codegrowth.json` (#162).
 - Reject `--points` values outside the whole-number range of 2 to 52 (#147).
+- Built-in skip rules now also exclude `.angular/`, `.turbo/`, `.parcel-cache/`, `.output/`, `.vercel/`, `.expo/`, `.docusaurus/`, and `.cache/` build caches.
 
 ## [0.2.2] - 2026-12-09
 
@@ -132,7 +156,6 @@ From trial runs on flask, commander.js, glow and fastify:
 - Prune no longer flags `examples/`, `benchmarks/`, `tools/`, `.prettierrc.js`-style config files or `*.test-d.ts` type tests as unreferenced.
 - Prune double-checks unused npm dependencies with `git grep`, so imports from build scripts and generated files count, and treats ESLint/Prettier/Stylelint plugins and configs as tooling.
 - Duplicate-file detection ignores dotfiles such as copied `.gitignore`s.
-- Built-in skip rules now also exclude `.angular/`, `.turbo/`, `.parcel-cache/`, `.output/`, `.vercel/`, `.expo/`, `.docusaurus/`, and `.cache/` build caches.
 
 ## [0.1.0] - 2026-12-08
 
@@ -150,7 +173,8 @@ First release.
 - GitHub Action: scheduled README refresh, PR growth comments and alert checks.
 - CI on macOS, Linux and Windows with Node 20, 22 and 24.
 
-[Unreleased]: https://github.com/nolawi/codegrowth/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/nolawi/codegrowth/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/nolawi/codegrowth/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/nolawi/codegrowth/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/nolawi/codegrowth/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/nolawi/codegrowth/compare/v0.2.0...v0.2.1

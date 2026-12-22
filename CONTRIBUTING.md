@@ -8,6 +8,8 @@ Good places to start:
 - A `prune` suggestion that was wrong on your repo. These are the most useful reports we get.
 - A repo where the numbers look off. Tell us what you expected.
 
+If codegrowth helps you, a star on GitHub helps others find it. It's optional: issues, pull requests and help never depend on it.
+
 ## Reporting a problem
 
 Open an [issue](https://github.com/nolawi/codegrowth/issues/new/choose) and include:
@@ -92,6 +94,8 @@ Tests build throwaway git repos with dated commits (`test/fixture.js`), so you c
 By contributing, you agree that your contributions are licensed under the MIT License.
 
 ## Releasing
+
+Follow the full checklist in [docs/RELEASING.md](docs/RELEASING.md). In short:
 
 1. Move the `## [Unreleased]` entries into a new `## [x.y.z] - YYYY-MM-DD` section in `CHANGELOG.md`.
 2. Set the same version in `package.json`, `.claude-plugin/plugin.json` and `directory-plugin/.claude-plugin/plugin.json`, and merge that to `main`.

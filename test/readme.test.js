@@ -158,6 +158,9 @@ test('readme --file targets another markdown file and --no-svg skips images', as
     assert.match(md, /codegrowth:start/);
     assert.doesNotMatch(md, /<picture>/);
     assert.ok(!existsSync(join(r.dir, '.codegrowth')));
+    const escaped = join(r.dir, '..', 'escaped-codegrowth-test.md');
+    await assert.rejects(() => run(['readme', '--file', '../escaped-codegrowth-test.md', '--no-svg'], r.dir), /--file must be a relative path inside the repository/);
+    assert.ok(!existsSync(escaped));
   } finally { r.cleanup(); }
 });
 
@@ -169,4 +172,46 @@ test('svg paths are relative to the markdown file', async () => {
     await run(['readme', '--file', 'docs/STATS.md'], r.dir);
     assert.match(readFileSync(join(r.dir, 'docs', 'STATS.md'), 'utf8'), /\]\(\.\.\/\.codegrowth\/growth-light\.svg#gh-light-mode-only\)/);
   } finally { r.cleanup(); }
+});
+
+test('readme refuses symlinked output paths that resolve outside the repo', async () => {
+  const { mkdtempSync, rmSync, symlinkSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const r = new FixtureRepo();
+  const outside = mkdtempSync(join(tmpdir(), 'codegrowth-outside-'));
+  try {
+    r.commit(T0, { 'README.md': '# Demo\n', 'a.py': lines(10) });
+    r.commit(T0 + 7 * DAY, { 'b.py': lines(10) });
+    symlinkSync(outside, join(r.dir, 'out-link'), process.platform === 'win32' ? 'junction' : 'dir');
+    writeFileSync(join(r.dir, '.codegrowth.json'), JSON.stringify({ readme: { svgDir: 'out-link' } }));
+    await assert.rejects(() => run(['readme'], r.dir), /"readme\.svgDir" must stay inside the repository/);
+    assert.ok(!existsSync(join(outside, 'growth-light.svg')));
+    await assert.rejects(() => run(['readme', '--file', 'out-link/README.md', '--no-svg'], r.dir), /--file must stay inside the repository/);
+    assert.ok(!existsSync(join(outside, 'README.md')));
+  } finally {
+    r.cleanup();
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test('readme --file rejects absolute and Windows paths and leaves README untouched', async () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, { 'README.md': '# Demo\n', 'a.py': lines(10) });
+    r.commit(T0 + 7 * DAY, { 'b.py': lines(10) });
+    const before = readFileSync(join(r.dir, 'README.md'), 'utf8');
+    for (const bad of ['../x.md', '/tmp/x.md', 'C:\\x.md']) {
+      await assert.rejects(run(['readme', '--file', bad], r.dir), /--file must be a relative path inside the repository/);
+    }
+    assert.equal(readFileSync(join(r.dir, 'README.md'), 'utf8'), before);
+    assert.ok(!existsSync(join(r.dir, '..', 'x.md')));
+  } finally { r.cleanup(); }
+});
+
+test('dependency history is shown separately from the category chart', () => {
+  const snap = { by: 'week', points: [
+    { label: 'first', deps: 2, totals: { source: 1, tests: 0, docs: 0, total: 1 } },
+    { label: 'last', deps: 8, totals: { source: 1, tests: 0, docs: 0, total: 1 } },
+  ] };
+  assert.ok(renderBlock(snap).includes('8 (+6 since first)'));
 });

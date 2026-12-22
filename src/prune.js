@@ -6,7 +6,7 @@
 //   - duplicate files (identical content)
 //   - duplicated code blocks (normalized, line-window hashing)
 //   - files nothing seems to import (JS/TS, Python, and Go internal packages)
-//   - declared dependencies nothing seems to import (npm and Python)
+//   - declared dependencies nothing seems to import (npm, Python, Go and Rust)
 //   - the biggest recent additions (from the snapshot)
 // It also lists dedicated tools (knip, depcheck, vulture, ...) that fit the
 // repo and whether they are installed.
@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { classify, countLines, isCodeFile } from './classify.js';
 import { attributeFor, isAttributesFile, parseAttributes, rulesByDir } from './gitattributes.js';
+import { tomlSectionKeys } from './deps.js';
 
 function lsFiles(root) {
   const r = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, maxBuffer: 1 << 30, windowsHide: true });
@@ -414,6 +415,42 @@ export function unusedDependencies(files, root = null) {
       }
     }
   }
+
+  // Go: direct requires in go.mod that no .go file imports.
+  const goImported = new Set();
+  for (const f of files) if (ext(f.path) === 'go') for (const p of goImports(f.text)) goImported.add(p);
+  for (const f of files.filter((x) => posix.basename(x.path) === 'go.mod')) {
+    let inBlock = false;
+    for (const raw of f.text.split(/\r?\n/)) {
+      if (/\/\/\s*indirect\b/.test(raw)) continue;
+      const l = raw.replace(/\/\/.*/, '').trim();
+      let name = null;
+      if (inBlock) {
+        if (l === ')') inBlock = false;
+        else name = l.split(/\s+/)[0] || null;
+      } else if (/^require\s*\($/.test(l)) inBlock = true;
+      else {
+        const m = /^require\s+(\S+)/.exec(l);
+        if (m) name = m[1];
+      }
+      if (!name) continue;
+      const used = [...goImported].some((p) => p === name || p.startsWith(`${name}/`));
+      if (!used) results.push({ ecosystem: 'go', manifest: f.path, name, field: 'require' });
+    }
+  }
+
+  // Rust: [dependencies] / [target.*.dependencies] crates no .rs file uses.
+  // [dev-dependencies] and [build-dependencies] are skipped: they are used
+  // from tests and build.rs, which are easy to get wrong.
+  const rsText = files.filter((f) => ext(f.path) === 'rs').map((f) => f.text).join('\n');
+  for (const f of files.filter((x) => posix.basename(x.path) === 'Cargo.toml')) {
+    for (const name of tomlSectionKeys(f.text, /^\[dependencies\]$|^\[target\..*\.dependencies\]$/)) {
+      const rustName = name.replace(/-/g, '_');
+      const esc = rustName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const used = new RegExp(`\\buse\\s+${esc}\\b|\\b${esc}::|\\bextern\\s+crate\\s+${esc}\\b|#\\[derive\\([^)]*\\b${esc}\\b`).test(rsText);
+      if (!used) results.push({ ecosystem: 'rust', manifest: f.path, name, field: 'dependencies' });
+    }
+  }
   return results;
 }
 
@@ -445,6 +482,11 @@ export function suggestTools(root, files) {
   if (py) {
     add('vulture', 'dead Python code', 'vulture .', 'pip install vulture');
     add('deadcode', 'unused Python code', 'deadcode .', 'pip install deadcode');
+  }
+  if (has(/(^|\/)go\.mod$/)) add('go', 'unused Go modules (go mod tidy)', 'go mod tidy', 'https://go.dev/dl/');
+  if (has(/(^|\/)Cargo\.toml$/)) {
+    add('cargo-machete', 'unused Rust crates', 'cargo machete', 'cargo install cargo-machete');
+    add('cargo-udeps', 'unused Rust crates (nightly)', 'cargo +nightly udeps', 'cargo install cargo-udeps');
   }
   if (js || py || has(/\.(go|rs|java|kt|rb|php|cs|c|cpp|swift)$/)) {
     add('jscpd', 'copy-pasted code across many languages', 'jscpd --silent --reporters console .', 'npx jscpd');

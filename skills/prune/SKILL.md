@@ -27,7 +27,7 @@ If `node` isn't found, or the CLI prints `codegrowth needs Node 22 or newer`, te
    - `duplicateFiles`: identical files, with `wasted` lines
    - `duplicateBlocks`: copy-pasted runs of code with file and line ranges
    - `unreferencedFiles`: JS/TS/Python source files, and Go files in `internal/` packages, nothing seems to import
-   - `unusedDependencies`: declared npm/Python dependencies nothing seems to import
+   - `unusedDependencies`: declared npm/Python/Go/Rust dependencies nothing seems to import
    - `tools`: dedicated analyzers that fit this stack and whether they're installed
 2. For each tool with `installed: true`, run its `command` and fold its findings in. These are read-only analyzers. If a tool isn't installed, don't install it; mention its `install` command once at the end.
 3. Before you call something dead, check it: search for the file name, export or package name (dynamic imports, config files, scripts, framework conventions such as routes or plugins). Drop anything you find a use for. When there are more than about five candidates, hand the list to the `codegrowth:prune-checker` agent instead, so the searching happens in its own context, and use its verdicts.

@@ -1,7 +1,51 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, existsSync, realpathSync, lstatSync, readlinkSync } from 'node:fs';
+import { join, dirname, basename, resolve, relative, sep, isAbsolute, posix, win32 } from 'node:path';
+
+export function insideRepo(p) {
+  if (typeof p !== 'string' || !p.trim()) return false;
+  if (posix.isAbsolute(p) || win32.isAbsolute(p) || /^[A-Za-z]:/.test(p)) return false;
+  const norm = posix.normalize(p.replaceAll('\\', '/'));
+  return norm !== '..' && !norm.startsWith('../');
+}
+
+export function assertInsideRepoReal(root, targetPath, label) {
+  const realRoot = realpathSync(root);
+  let probe = resolve(root, targetPath);
+  const tail = [];
+  for (let depth = 0; depth < 40; depth++) {
+    try {
+      const realProbe = realpathSync(probe);
+      const resolved = resolve(realProbe, ...tail);
+      const rel = relative(realRoot, resolved);
+      if (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) {
+        throw new Error(`${label} must stay inside the repository (resolves outside)`);
+      }
+      return;
+    } catch (err) {
+      if (err.message?.includes('must stay inside the repository')) throw err;
+      try {
+        if (lstatSync(probe).isSymbolicLink()) {
+          probe = resolve(dirname(probe), readlinkSync(probe));
+          continue;
+        }
+      } catch { /* probe does not exist yet */ }
+      const parent = dirname(probe);
+      if (parent === probe) break;
+      tail.unshift(basename(probe));
+      probe = parent;
+    }
+  }
+}
 
 export const CONFIG_FILE = '.codegrowth.json';
+export const HISTORY_WINDOWS = Object.freeze({
+  '1w': { days: 7, label: 'week' },
+  '1mo': { days: 30, label: 'month' },
+  '3mo': { days: 91, label: '3 months' },
+  '6mo': { days: 182, label: '6 months' },
+  '1y': { days: 365, label: 'year' },
+  all: { days: Infinity },
+});
 
 export const ALERT_IDS = ['growth-spike', 'above-baseline', 'tests-outpace-source', 'concentrated-growth', 'deps-jump', 'unusual-growth'];
 
@@ -11,6 +55,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   // for young repos), "tag", "week", "month", "commit".
   points: 8,
   by: 'auto',
+  window: 'all',
   // What the README headline, `check` and the PR comment compare with:
   // "previous" (the first point of the window) or "last-release" (the newest
   // release tag, e.g. "+1.2k lines since v1.4.0").
@@ -149,6 +194,7 @@ function validate(c) {
   }
   if (!Number.isInteger(c.points) || c.points < 2 || c.points > 52) problems.push('"points" must be an integer from 2 to 52');
   if (!['auto', 'ago', 'day', 'tag', 'week', 'month', 'commit'].includes(c.by)) problems.push('"by" must be one of auto, ago, day, tag, week, month, commit');
+  if (typeof c.window !== 'string' || !Object.hasOwn(HISTORY_WINDOWS, c.window)) problems.push('"window" must be one of 1w, 1mo, 3mo, 6mo, 1y, all');
   if (!['previous', 'last-release'].includes(c.compareTo)) problems.push('"compareTo" must be "previous" or "last-release"');
   if (typeof c.gitattributes !== 'boolean') problems.push('"gitattributes" must be true or false');
   if (!Array.isArray(c.ignore)) problems.push('"ignore" must be an array of globs');
@@ -157,6 +203,7 @@ function validate(c) {
   for (const [k, v] of Object.entries(c.categories || {})) {
     if (!['source', 'tests', 'docs', 'config'].includes(k)) problems.push(`unknown category "${k}" (use source, tests, docs, config)`);
     else if (!Array.isArray(v)) problems.push(`"categories.${k}" must be an array of globs`);
+    else if (v.some((entry) => typeof entry !== 'string')) problems.push(`"categories.${k}" entries must be strings`);
   }
   for (const [k, v] of Object.entries(c.alerts || {})) {
     if (k === 'disable') {
@@ -164,6 +211,8 @@ function validate(c) {
       else for (const id of v) if (!ALERT_IDS.includes(id)) problems.push(`unknown alert "${id}" in "alerts.disable" (use ${ALERT_IDS.join(', ')})`);
     } else if (typeof v !== 'number' || v < 0) problems.push(`"alerts.${k}" must be a non-negative number`);
   }
+  if (!insideRepo(c.readme?.file)) problems.push('"readme.file" must be a relative path inside the repository');
+  if (!insideRepo(c.readme?.svgDir)) problems.push('"readme.svgDir" must be a relative path inside the repository');
   if (typeof c.readme?.sparkline !== 'boolean') problems.push('"readme.sparkline" must be true or false');
   if (!['line', 'area'].includes(c.readme?.chart)) problems.push('"readme.chart" must be "line" or "area"');
   if (!Number.isInteger(c.readme?.rows) || c.readme.rows < 1) problems.push('"readme.rows" must be a whole number of 1 or more');

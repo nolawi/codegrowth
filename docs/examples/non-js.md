@@ -24,7 +24,7 @@ npx codegrowth prune
 
 `.venv/`, `venv/`, `__pycache__/`, `*.egg-info/`, `target/`, `go.sum` and the other lock files are skipped.
 
-`prune` looks for files nothing imports in Python and in Go. In Go it flags only packages under `internal/` that no file in the repo imports, because any other package can be imported from outside the repo. It skips `package main`, `cmd/`, `testdata/`, test helper packages and files with build tags.
+`prune` looks for files nothing imports in Python and in Go. In Go it flags only packages under `internal/` that no file in the repo imports, because any other package can be imported from outside the repo. It skips `package main`, `cmd/`, `testdata/`, test helper packages and files with build tags. It also lists unused dependencies for Go (direct `go.mod` requires nothing imports) and Rust (`[dependencies]` crates nothing uses; dev/build dependencies are skipped).
 
 ## Keep the README block with the Action
 

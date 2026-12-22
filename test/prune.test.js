@@ -172,3 +172,20 @@ test('no false alarms seen on real OSS repos: examples, rc files, tsd tests, bui
     assert.deepEqual(rep.duplicateFiles, []);
   } finally { r.cleanup(); }
 });
+
+test('prune: unused Go modules and Rust crates', async () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, {
+      'go.mod': 'module example.com/app\n\ngo 1.22\n\nrequire github.com/used/one v1.0.0\n\nrequire (\n\tgithub.com/unused/two v1.0.0\n\tgithub.com/indirect/three v1.0.0 // indirect\n\tgithub.com/versioned/four/v2 v2.0.0\n)\n',
+      'main.go': 'package main\n\nimport (\n\t_ "github.com/used/one/pkg"\n\t_ "github.com/versioned/four/v2/sub"\n)\n\nfunc main() {}\n',
+      'Cargo.toml': '[package]\nname = "app"\nversion = "0.1.0"\n\n[dependencies]\nserde-json = "1"\nunused-crate = "1"\nrenamed = { package = "real-crate", version = "1" }\n\n[dev-dependencies]\ndev-only = "1"\n',
+      'src/main.rs': 'fn main() { let _ = serde_json::json!({}); let _ = renamed::thing(); }\n',
+    });
+    const rep = JSON.parse((await run(['prune', '--json'], r.dir)).stdout);
+    assert.deepEqual(rep.unusedDependencies, [
+      { ecosystem: 'go', manifest: 'go.mod', name: 'github.com/unused/two', field: 'require' },
+      { ecosystem: 'rust', manifest: 'Cargo.toml', name: 'unused-crate', field: 'dependencies' },
+    ]);
+  } finally { r.cleanup(); }
+});

@@ -57,6 +57,12 @@ test('invalid config is reported clearly', () => {
       [{ ai: { track: 'yes', days: 0 } }, /"ai.track" must be true or false[\s\S]*"ai.days" must be a whole number from 1 to 365/],
       [{ maxFileBytes: 0 }, /"maxFileBytes" must be a positive number/],
       [{ ignore: ['dist/', 42] }, /"ignore" entries must be strings/],
+      [{ categories: { source: [1] } }, /"categories\.source" entries must be strings/],
+      [{ readme: { file: '../README.md' } }, /"readme\.file" must be a relative path inside the repository/],
+      [{ readme: { svgDir: '../x' } }, /"readme\.svgDir" must be a relative path inside the repository/],
+      [{ readme: { svgDir: '/tmp/x' } }, /"readme\.svgDir" must be a relative path inside the repository/],
+      [{ readme: { svgDir: '' } }, /"readme\.svgDir" must be a relative path inside the repository/],
+      [{ readme: { file: 'C:\\x.md' } }, /"readme\.file" must be a relative path inside the repository/],
       [{ poinst: 10 }, /unknown option "poinst" \(did you mean "points"\?\)/],
       [{ completelyBogusKey: true }, /unknown option "completelyBogusKey"/],
       ['{ nope', /could not read/],
@@ -65,6 +71,8 @@ test('invalid config is reported clearly', () => {
     }
     assert.deepEqual(load({ alerts: { disable: ['deps-jump'] } }).alerts.disable, ['deps-jump']);
     assert.equal(load({ readme: { chart: 'area' } }).readme.chart, 'area');
+    assert.equal(load({ readme: { svgDir: 'docs/charts', file: 'docs/README.md' } }).readme.svgDir, 'docs/charts');
+    assert.equal(load({ readme: { svgDir: 'docs/charts', file: 'docs/README.md' } }).readme.file, 'docs/README.md');
     assert.equal(load({ session: { minRepoLines: 1000 } }).session.minRepoLines, 1000);
     assert.equal(DEFAULT_CONFIG.session.minRepoLines, 0, 'off by default');
   } finally { rmSync(dir, { recursive: true, force: true }); }

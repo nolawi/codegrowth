@@ -3,7 +3,7 @@ import { startSession, loadSession, saveSession, endSession, measureSession, ses
 import { isGitRepo, hasCommits, isShallow } from './git.js';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, starterConfig, CONFIG_FILE } from './config.js';
+import { loadConfig, starterConfig, CONFIG_FILE, HISTORY_WINDOWS, insideRepo } from './config.js';
 import { snapshot } from './snapshot.js';
 import { writeReadme, readmeStatus } from './readme.js';
 import { computeAlerts, formatAlerts } from './alerts.js';
@@ -24,6 +24,7 @@ Commands:
                          --by auto|ago|day|tag|week|month|commit
                                                     how to space points
                          --points <n>               how many points (default 8)
+                         --since <window>           history window: 1w, 1mo, 3mo, 6mo, 1y, all
                          --json                     print JSON
   readme               Write the codegrowth block into README.md (between markers)
                          --file <path>              markdown file (default README.md)
@@ -129,12 +130,15 @@ function out(io, text) {
   io.stdout.write(text.endsWith('\n') ? text : text + '\n');
 }
 
-const SNAPSHOT_OPTS = { ...COMMON, by: 'string', points: 'number', json: 'boolean' };
+const SNAPSHOT_OPTS = { ...COMMON, by: 'string', points: 'number', since: 'string', json: 'boolean' };
 
 export function takeSnapshot(argv, io, extra = {}) {
   const { opts, positional } = parseArgs(argv, { ...SNAPSHOT_OPTS, ...extra });
   const cwd = opts.cwd || io.cwd;
   const config = loadConfig(cwd, opts.config);
+  if (opts.since !== undefined && !Object.hasOwn(HISTORY_WINDOWS, opts.since)) {
+    throw new Error('--since must be one of 1w, 1mo, 3mo, 6mo, 1y, all');
+  }
   if (opts.by && !['auto', 'ago', 'day', 'tag', 'week', 'month', 'commit'].includes(opts.by)) throw new Error('--by must be auto, ago, day, tag, week, month or commit');
   if (opts.points !== undefined && (!Number.isInteger(opts.points) || opts.points < 2 || opts.points > 52)) {
     throw new Error('--points must be a whole number from 2 to 52');
@@ -147,7 +151,7 @@ export function takeSnapshot(argv, io, extra = {}) {
   let shown = false;
   const onProgress = tty ? (msg) => { io.stderr.write(msg); shown = true; } : undefined;
   try {
-    const snap = snapshot(cwd, config, { by: opts.by, points: opts.points, onProgress });
+    const snap = snapshot(cwd, config, { by: opts.by, points: opts.points, window: opts.since, onProgress });
     return { snap, config, opts, positional, cwd };
   } finally {
     if (shown) io.stderr.write('\r\x1b[K');
@@ -170,7 +174,17 @@ export function snapshotTable(snap) {
   const since = snap.points.length > 1 ? `, ${fmtPct(pctChange(first.totals.total, last.totals.total))} since ${first.label}` : '';
   const spark = snap.points.length > 1 ? `${sparkText(snap.points.map((p) => p.totals.total))}  ` : '';
   const summary = `${spark}${fmtNum(last.totals.total)} lines in ${last.files} files${since} (by ${snap.by})`;
-  return `${textTable(['point', 'source', 'tests', 'docs', 'config', 'total', 'deps'], rows)}\n\n${summary}`;
+  const depDelta = snap.points.length > 1 ? last.deps - snap.points.at(-2).deps : 0;
+  const depNote = depDelta ? '\nDependencies: ' + (depDelta > 0 ? '+' : '') + fmtNum(depDelta) + ' since ' + snap.points.at(-2).label : '';
+  return `${textTable(['point', 'source', 'tests', 'docs', 'config', 'total', 'deps'], rows)}\n\n${summary}` + depNote;
+  const prior = snap.points.at(-2)?.languages || {};
+  const languages = Object.entries(last.languages || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const mix = languages.map(([ext, lines]) => `${ext}: ${fmtNum(lines)} (${lines - (prior[ext] || 0) >= 0 ? '+' : ''}${fmtNum(lines - (prior[ext] || 0))})`);
+  for (const [ext, lines] of Object.entries(prior)) {
+    if (!(ext in (last.languages || {}))) mix.push(`${ext}: 0 (-${fmtNum(lines)})`);
+  }
+  return `${textTable(['point', 'source', 'tests', 'docs', 'config', 'total', 'deps'], rows)}\n\n${summary}`
+    + (mix.length ? `\nSource by extension${snap.points.length > 1 ? ' (change since previous point)' : ''}: ${mix.join(', ')}` : '');
 }
 
 // `readme --decline`: remember "don't offer the README block" for this repo
@@ -301,6 +315,7 @@ const commands = {
   async readme(argv, io) {
     if (argv.includes('--decline')) return declineReadme(argv, io);
     const { snap, config, opts, cwd } = takeSnapshot(argv, io, { file: 'string', svg: 'boolean', chart: 'string', check: 'boolean' });
+    if (opts.file !== undefined && !insideRepo(opts.file)) throw new Error('--file must be a relative path inside the repository');
     if (opts.chart !== undefined && !['line', 'area'].includes(opts.chart)) throw new Error('--chart must be line or area');
     const root = repoRoot(cwd);
     warnShallow(snap, io);
