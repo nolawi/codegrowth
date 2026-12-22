@@ -69,6 +69,13 @@ jobs:
           git tag -f stable "${{ steps.tag.outputs.tag }}^{commit}"
           git push -f origin refs/tags/stable
 
+      - name: Verify release state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          node scripts/verify-release.js "$TAG"
+
   publish:
     needs: release
     uses: ./.github/workflows/npm-publish.yml
