@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- The Release workflow now checks for lines lost in merges since the previous tag before tagging, via `scripts/check-lost-lines.js` (#243).
 - Guard every directory-policy refusal from docs/RELEASING.md step 6 in tests: no README at any depth in `directory-plugin/`, no `homepage`/`privacyPolicyUrl`/`author.url` in its plugin.json, and no skill or agent instructing Claude to run another tool or package (#248).
 - Document settings and their overrides in one reference (#91).
 - Show dependency history and changes separately (#76).

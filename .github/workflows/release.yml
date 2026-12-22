@@ -45,6 +45,10 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - run: npm test
+      - name: Check for lines lost in merges since the previous tag
+        run: |
+          prev="$(git describe --tags --abbrev=0 --match 'v*' --exclude "${{ steps.tag.outputs.tag }}" 2>/dev/null || true)"
+          if [ -n "$prev" ]; then node scripts/check-lost-lines.js "$prev"; else echo "No previous tag; skipping lost-lines check."; fi
       - name: Release notes from CHANGELOG.md (also checks package.json and plugin.json versions)
         run: node scripts/release-notes.js "${{ steps.tag.outputs.tag }}" > release-notes.md
       - name: Create the tag (when run from the Actions tab)
