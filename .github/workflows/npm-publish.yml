@@ -59,3 +59,16 @@ jobs:
         run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Confirm npm version
+        run: |
+          spec="$(node -p "const p = require('./package.json'); p.name + '@' + p.version")"
+          for attempt in $(seq 1 12); do
+            if [ "$(npm view "$spec" version 2>/dev/null || true)" = "${spec##*@}" ]; then
+              echo "Confirmed [$spec](https://www.npmjs.com/package/$spec)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$attempt" -lt 12 ]; then sleep 10; fi
+          done
+          echo "::error::npm did not confirm $spec after publishing"
+          exit 1
