@@ -136,34 +136,9 @@ npx codegrowth readme --check
 
 ## GitHub Action
 
-This workflow refreshes the README block every Monday and comments on pull requests that add 300 or more lines:
-
-```yaml
-name: codegrowth
-on:
-  schedule: [{ cron: "0 6 * * 1" }]
-  pull_request:
-permissions:
-  contents: write
-  pull-requests: write
-jobs:
-  readme:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: nolawi/codegrowth@main
-        with: { mode: readme, commit: true }
-  pr:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: nolawi/codegrowth@main
-        with: { mode: pr, threshold: 300 }
-```
+See the [GitHub Action workflow in the README](../README.md#github-action) to
+refresh the README block every Monday and comment on pull requests that add
+300 or more lines. The inputs and outputs are listed below.
 
 | Input | Default | What it does |
 |:--|:--|:--|
