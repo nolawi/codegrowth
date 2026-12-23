@@ -1,22 +1,9 @@
 // Line growth between two commits, for PR comments and CI gates.
-import { lsTree, readBlobs, git } from './git.js';
+import { lsTree, git } from './git.js';
 import { classify, countLines, CATEGORIES } from './classify.js';
 import { isManifest, countDeps } from './deps.js';
 import { fmtNum, fmtSigned, fmtPct, pctChange } from './format.js';
-import { attributeFor, treeAttributes } from './gitattributes.js';
-
-function measureTree(entries, rules, config, cache, manifests) {
-  const files = new Map();
-  const need = [];
-  for (const e of entries) {
-    const category = classify(e.path, config, attributeFor(e.path, rules));
-    if (!category || e.size > config.maxFileBytes) continue;
-    files.set(e.path, { sha: e.sha, category });
-    if (!cache.has(e.sha)) need.push(e.sha);
-    if (isManifest(e.path)) manifests.add(e.sha);
-  }
-  return { files, need };
-}
+import { measureTrees, treeTotals } from './measure.js';
 
 export function resolveCommit(root, rev) {
   return git(['rev-parse', '--verify', `${rev}^{commit}`], root).trim();
@@ -25,44 +12,23 @@ export function resolveCommit(root, rev) {
 export function diffCommits(root, config, baseRev, headRev = 'HEAD') {
   const base = resolveCommit(root, baseRev);
   const head = resolveCommit(root, headRev);
-  const cache = new Map();
-  const texts = new Map();
-  const manifests = new Set();
   const trees = [lsTree(root, base), lsTree(root, head)];
-  const rules = treeAttributes(root, trees, config);
-  const [a, b] = trees.map((entries, i) => measureTree(entries, rules[i], config, cache, manifests));
-  readBlobs(root, [...new Set([...a.need, ...b.need])], (sha, buf) => {
-    cache.set(sha, countLines(buf));
-    if (manifests.has(sha)) texts.set(sha, buf.toString('utf8'));
-  });
-
-  const total = (side) => {
-    const t = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
-    let deps = 0;
-    for (const [path, f] of side.files) {
-      const n = cache.get(f.sha);
-      if (n === null || n === undefined) continue;
-      t[f.category] += n;
-      if (texts.has(f.sha)) deps += countDeps(path, texts.get(f.sha));
-    }
-    t.total = CATEGORIES.reduce((s, c) => s + t[c], 0);
-    return { totals: t, deps };
-  };
+  const [a, b] = measureTrees(root, trees, config);
 
   const files = [];
   for (const path of new Set([...a.files.keys(), ...b.files.keys()])) {
     const fa = a.files.get(path);
     const fb = b.files.get(path);
     if (fa && fb && fa.sha === fb.sha) continue;
-    const before = fa ? cache.get(fa.sha) ?? 0 : 0;
-    const after = fb ? cache.get(fb.sha) ?? 0 : 0;
+    const before = fa ? fa.lines : 0;
+    const after = fb ? fb.lines : 0;
     if (before === after) continue;
     files.push({ path, category: (fb || fa).category, before, after, delta: after - before, isNew: !fa, removed: !fb });
   }
   files.sort((x, y) => y.delta - x.delta || x.path.localeCompare(y.path));
 
-  const A = total(a);
-  const B = total(b);
+  const A = treeTotals(a);
+  const B = treeTotals(b);
   const delta = Object.fromEntries([...CATEGORIES, 'total'].map((c) => [c, B.totals[c] - A.totals[c]]));
   const added = files.filter((f) => f.delta > 0).reduce((s, f) => s + f.delta, 0);
   const removed = -files.filter((f) => f.delta < 0).reduce((s, f) => s + f.delta, 0);

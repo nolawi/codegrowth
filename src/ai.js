@@ -10,7 +10,8 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { git, firstParentLog, readBlobs } from './git.js';
+import { git, firstParentLog, readBlobs, lsTree } from './git.js';
+import { attributeFor, treeAttributes } from './gitattributes.js';
 import { classify, countLines, CATEGORIES } from './classify.js';
 import { diffCommits } from './diff.js';
 import { fmtSigned } from './format.js';
@@ -70,6 +71,8 @@ export function recentCommits(root, config, since) {
     '--format=%x01%H%x02%ct%x02%B%x03',
   ], { cwd: root, maxBuffer: 1 << 30, windowsHide: true });
   if (r.status !== 0) return [];
+  // Apply attributes at HEAD consistently to every historical commit.
+  const rules = treeAttributes(root, [lsTree(root, 'HEAD')], config)[0];
   const commits = [];
   const want = new Set();
   for (const rec of r.stdout.toString('utf8').split('\x01').slice(1)) {
@@ -82,7 +85,7 @@ export function recentCommits(root, config, since) {
       const m = /^\s*:(\d+) (\d+) ([0-9a-f]+) ([0-9a-f]+) \S+$/.exec(parts[i]);
       if (!m) continue;
       const path = parts[++i];
-      if (!classify(path, config)) continue;
+      if (!classify(path, config, attributeFor(path, rules))) continue;
       const blob = (mode, sha) => (/^0+$/.test(sha) || !mode.startsWith('100') ? null : sha);
       const before = blob(m[1], m[3]);
       const after = blob(m[2], m[4]);

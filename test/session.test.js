@@ -200,3 +200,21 @@ test('plugin manifest and marketplace are well-formed', () => {
   assert.match(skill, /^---\r?\ndescription: .+\r?\n/);
   assert.ok(!readdirSync(ROOT).includes('bin'), 'a top-level bin/ keeps claude.ai and Cowork from installing the plugin');
 });
+
+test('session counts match snapshots when generated files change', async () => {
+  const { startSession, measureSession } = await import('../src/session.js');
+  const { loadConfig } = await import('../src/config.js');
+  const r = new FixtureRepo();
+  const state = mkdtempSync(join(tmpdir(), 'codegrowth-state-'));
+  try {
+    r.commit(T0, { '.gitattributes': 'gen/api.js linguist-generated\n', 'gen/api.js': lines(300), 'app.js': lines(20) });
+    const config = loadConfig(r.dir);
+    config.session.minRepoLines = 1;
+    const session = startSession(r.dir, config, 'generated', state);
+    assert.equal(session.baseLines, 21);
+    r.write({ 'gen/api.js': lines(900) });
+    assert.equal(measureSession(session, config).net, 0);
+    config.gitattributes = false;
+    assert.equal(startSession(r.dir, config, 'all', state).baseLines, 321);
+  } finally { r.cleanup(); rmSync(state, { recursive: true, force: true }); }
+});

@@ -3,7 +3,7 @@ import { firstParentLog, tagsOnHead, lsTree, readBlobs, isGitRepo, hasCommits, r
 import { classify, countLines, CATEGORIES } from './classify.js';
 import { isManifest, countDeps } from './deps.js';
 import { isoDate } from './format.js';
-import { attributeFor, treeAttributes } from './gitattributes.js';
+import { measureTrees, treeTotals } from './measure.js';
 import { HISTORY_WINDOWS } from './config.js';
 
 const DAY = 86400;
@@ -197,48 +197,26 @@ export function snapshot(cwd, config, overrides = {}) {
   const { by, points } = selectPoints(root, opts);
   if (overrides.onProgress) overrides.onProgress(`measuring ${points.length} point${points.length === 1 ? '' : 's'} (by ${by})...`);
 
-  const lineCache = new Map(); // sha -> lines | null
-  const manifestText = new Map(); // sha -> text
   const trees = points.map((p) => lsTree(root, p.commit));
-
-  const attributes = treeAttributes(root, trees, config);
-  const want = new Set();
-  const manifestShas = new Set();
-  const classified = trees.map((entries, i) => entries.map((e) => {
-    const category = classify(e.path, config, attributeFor(e.path, attributes[i]));
-    if (category && e.size <= config.maxFileBytes && !lineCache.has(e.sha)) want.add(e.sha);
-    if (category && isManifest(e.path)) manifestShas.add(e.sha);
-    return { ...e, category };
-  }));
-
-  readBlobs(root, [...want], (sha, buf) => {
-    lineCache.set(sha, countLines(buf));
-    if (manifestShas.has(sha)) manifestText.set(sha, buf.toString('utf8'));
-  });
+  const measured = measureTrees(root, trees, config);
 
   const result = points.map((p, i) => {
-    const totals = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
+    const tree = measured[i];
+    const { totals, deps } = treeTotals(tree);
     const dirs = {};
     const languages = {};
     const fileLines = new Map();
-    let files = 0;
-    let skipped = 0;
-    let deps = 0;
-    for (const e of classified[i]) {
-      const lines = e.category ? lineCache.get(e.sha) : null;
-      if (lines === null || lines === undefined) { skipped++; continue; }
-      files++;
-      totals[e.category] += lines;
-      if (e.category === 'source') {
-        const ext = extname(e.path).toLowerCase() || '(no extension)';
+    for (const [path, { lines, category }] of tree.files) {
+      if (category === 'source') {
+        const ext = extname(path).toLowerCase() || '(no extension)';
         languages[ext] = (languages[ext] || 0) + lines;
       }
-      const dk = dirKey(e.path);
+      const dk = dirKey(path);
       dirs[dk] = (dirs[dk] || 0) + lines;
-      if (manifestText.has(e.sha)) deps += countDeps(e.path, manifestText.get(e.sha));
-      fileLines.set(e.path, { lines, category: e.category });
+      fileLines.set(path, { lines, category });
     }
-    totals.total = CATEGORIES.reduce((s, c) => s + totals[c], 0);
+    const files = tree.files.size;
+    const skipped = tree.skipped;
     const point = { label: p.label, date: isoDate(p.time), time: p.time, commit: p.commit, totals, deps, files, skipped, dirs, languages };
     if (i === 0 || i >= points.length - 2) Object.defineProperty(point, 'fileLines', { value: fileLines, enumerable: false });
     return point;

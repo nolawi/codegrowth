@@ -29,20 +29,7 @@ function lsFiles(root) {
 export function readWorkingTree(root, config) {
   const files = [];
   const paths = lsFiles(root);
-  const attrs = [];
-  if (config.gitattributes !== false) {
-    for (const path of paths) {
-      if (!isAttributesFile(path)) continue;
-      const full = join(root, path);
-      let stat;
-      try { stat = lstatSync(full); } catch (error) {
-        if (error.code === 'ENOENT' || error.code === 'ENOTDIR') continue;
-        throw error;
-      }
-      if (stat.isFile() && stat.size <= config.maxFileBytes) attrs.push([path, parseAttributes(readFileSync(full, 'utf8'))]);
-    }
-  }
-  const rules = rulesByDir(attrs);
+  const rules = workingAttributes(root, paths, config);
   for (const path of paths) {
     const category = classify(path, config, attributeFor(path, rules));
     if (!category) continue;
@@ -56,6 +43,24 @@ export function readWorkingTree(root, config) {
     files.push({ path, category, text: buf.toString('utf8'), lines });
   }
   return files;
+}
+
+export function workingAttributes(root, paths, config) {
+  paths ??= lsFiles(root);
+  const attrs = [];
+  if (config.gitattributes !== false) {
+    for (const path of paths) {
+      if (!isAttributesFile(path)) continue;
+      const full = join(root, path);
+      let stat;
+      try { stat = lstatSync(full); } catch (error) {
+        if (error.code === 'ENOENT' || error.code === 'ENOTDIR') continue;
+        throw error;
+      }
+      if (stat.isFile() && stat.size <= config.maxFileBytes) attrs.push([path, parseAttributes(readFileSync(full, 'utf8'))]);
+    }
+  }
+  return rulesByDir(attrs);
 }
 
 const ext = (p) => (p.match(/\.([^./]+)$/) || [])[1]?.toLowerCase() || '';

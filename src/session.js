@@ -10,7 +10,10 @@ import { spawnSync } from 'node:child_process';
 import { join, resolve, sep } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { classify, countLines, CATEGORIES } from './classify.js';
-import { lsTree, readBlobs } from './git.js';
+import { lsTree } from './git.js';
+import { measureTrees, treeTotals } from './measure.js';
+import { workingAttributes } from './prune.js';
+import { attributeFor } from './gitattributes.js';
 import { fmtNum, fmtSigned } from './format.js';
 
 function gitOut(args, cwd) {
@@ -64,8 +67,10 @@ function statePath(dir, sessionId) {
 export function startSession(root, config, sessionId, dir = stateDir()) {
   const head = headCommit(root);
   const files = {};
-  for (const p of changedFiles(root, head)) {
-    if (!classify(p, config)) continue;
+  const paths = changedFiles(root, head);
+  const rules = workingAttributes(root, null, config);
+  for (const p of paths) {
+    if (!classify(p, config, attributeFor(p, rules))) continue;
     files[p] = linesOnDisk(root, p, config.maxFileBytes);
   }
   mkdirSync(dir, { recursive: true });
@@ -84,13 +89,7 @@ export function startSession(root, config, sessionId, dir = stateDir()) {
 
 // Lines in the counted files at `commit`, as snapshot counts them.
 function linesAtHead(root, commit, config) {
-  const shas = [];
-  for (const e of lsTree(root, commit)) {
-    if (classify(e.path, config) && e.size <= config.maxFileBytes) shas.push(e.sha);
-  }
-  const per = new Map();
-  readBlobs(root, [...new Set(shas)], (sha, buf) => per.set(sha, countLines(buf)));
-  return shas.reduce((sum, sha) => sum + (per.get(sha) || 0), 0);
+  return treeTotals(measureTrees(root, [lsTree(root, commit)], config)[0]).totals.total;
 }
 
 export function loadSession(sessionId, dir = stateDir()) {
@@ -112,10 +111,11 @@ export function endSession(sessionId, dir = stateDir()) {
 export function measureSession(state, config) {
   const { root, head } = state;
   const paths = new Set([...changedFiles(root, head), ...Object.keys(state.files)]);
+  const rules = workingAttributes(root, null, config);
   const byCategory = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
   const files = [];
   for (const path of paths) {
-    const category = classify(path, config);
+    const category = classify(path, config, attributeFor(path, rules));
     if (!category) continue;
     const now = linesOnDisk(root, path, config.maxFileBytes);
     const before = path in state.files ? state.files[path] : linesAtCommit(root, head, path);

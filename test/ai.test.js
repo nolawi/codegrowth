@@ -133,3 +133,16 @@ test('ai command and the snapshot line', async () => {
     assert.equal(JSON.parse((await run(['snapshot', '--json'], r.dir)).stdout).ai.tracking, true);
   } finally { r.cleanup(); }
 });
+
+test('recentCommits ignores generated file changes using HEAD attributes', () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, { '.gitattributes': 'gen/api.js linguist-generated\n', 'gen/api.js': lines(300), 'app.js': lines(20) });
+    r.commit(T0 + DAY, { 'gen/api.js': lines(900) });
+    const config = loadConfig(r.dir);
+    const [last] = recentCommits(r.dir, config, T0 + 1);
+    assert.equal(last.added, 0);
+    config.gitattributes = false;
+    assert.equal(recentCommits(r.dir, config, T0 + 1)[0].added, 600);
+  } finally { r.cleanup(); }
+});
