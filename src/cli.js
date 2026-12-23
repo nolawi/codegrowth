@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, starterConfig, CONFIG_FILE, HISTORY_WINDOWS, insideRepo } from './config.js';
 import { snapshot } from './snapshot.js';
-import { writeReadme, readmeStatus } from './readme.js';
+import { writeReadme, readmeStatus, toPosix } from './readme.js';
 import { computeAlerts, formatAlerts } from './alerts.js';
 import { pruneReport } from './prune.js';
 import { diffCommits, diffMarkdown } from './diff.js';
@@ -322,7 +322,7 @@ const commands = {
     const notes = config.readme.alerts ? computeAlerts(snap, config.alerts).slice(0, 1).map((a) => `⚠️ ${a.message}`) : [];
     const sinceRelease = config.compareTo === 'last-release' ? growthSinceRelease(root, config) : null;
     const res = writeReadme(root, snap, config, { file: opts.file, svg: opts.svg, chart: opts.chart, check: opts.check, notes, sinceRelease });
-    const names = res.changed.map((f) => relative(root, f).split('\\').join('/'));
+    const names = res.changed.map((f) => toPosix(relative(root, f)));
     if (opts.check) {
       if (names.length) { out(io, `out of date: ${names.join(', ')} (run: codegrowth readme)`); return 1; }
       out(io, 'up to date');

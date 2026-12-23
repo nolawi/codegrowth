@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { join, resolve, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { git, firstParentLog, readBlobs } from './git.js';
-import { classify, countLines, CATEGORIES } from './classify.js';
+import { classify, countLines, CATEGORIES, zeroTotals } from './classify.js';
 import { diffCommits } from './diff.js';
 import { fmtSigned } from './format.js';
 
@@ -122,7 +122,7 @@ export function aiReport(root, config, { days = config.ai.days, now = Math.floor
   const growth = windowGrowth(root, config, since);
 
   const sessions = loadHistory(root).filter((s) => Date.parse(s.end) / 1000 >= since);
-  const byCategory = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
+  const byCategory = zeroTotals();
   for (const s of sessions) for (const c of CATEGORIES) byCategory[c] += s.byCategory?.[c] || 0;
   const sessionNet = sessions.reduce((sum, s) => sum + s.net, 0);
 

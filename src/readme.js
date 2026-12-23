@@ -107,7 +107,7 @@ export function findReadme(root, wanted) {
   return wanted;
 }
 
-function toPosix(p) {
+export function toPosix(p) {
   return p.split('\\').join('/');
 }
 
@@ -119,7 +119,7 @@ export function readmeStatus(root, config, file) {
   const exists = existsSync(abs);
   const text = exists ? readFileSync(abs, 'utf8') : '';
   const block = text.includes(START) && text.includes(END) ? 'present' : 'missing';
-  return { file: rel.split('\\').join('/'), exists, block, offer: config.readme.offer };
+  return { file: toPosix(rel), exists, block, offer: config.readme.offer };
 }
 
 export function writeReadme(root, snap, config, { file, svg, chart, check = false, notes = [], sinceRelease = null } = {}) {

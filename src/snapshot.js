@@ -1,6 +1,6 @@
 import { extname } from 'node:path';
 import { firstParentLog, tagsOnHead, lsTree, readBlobs, isGitRepo, hasCommits, repoRoot, isShallow } from './git.js';
-import { classify, countLines, CATEGORIES } from './classify.js';
+import { classify, countLines, CATEGORIES, zeroTotals } from './classify.js';
 import { isManifest, countDeps } from './deps.js';
 import { isoDate } from './format.js';
 import { attributeFor, treeAttributes } from './gitattributes.js';
@@ -217,7 +217,7 @@ export function snapshot(cwd, config, overrides = {}) {
   });
 
   const result = points.map((p, i) => {
-    const totals = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
+    const totals = zeroTotals();
     const dirs = {};
     const languages = {};
     const fileLines = new Map();

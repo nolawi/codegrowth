@@ -1,3 +1,4 @@
+import { sumChanges } from './format.js';
 // Tracks how many lines a Claude Code session adds, for the session hooks.
 //
 // At session start we record HEAD and the current size of every file that is
@@ -9,7 +10,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, readdirSy
 import { spawnSync } from 'node:child_process';
 import { join, resolve, sep } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
-import { classify, countLines, CATEGORIES } from './classify.js';
+import { classify, countLines, CATEGORIES, zeroTotals } from './classify.js';
 import { lsTree, readBlobs } from './git.js';
 import { fmtNum, fmtSigned } from './format.js';
 
@@ -112,7 +113,7 @@ export function endSession(sessionId, dir = stateDir()) {
 export function measureSession(state, config) {
   const { root, head } = state;
   const paths = new Set([...changedFiles(root, head), ...Object.keys(state.files)]);
-  const byCategory = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
+  const byCategory = zeroTotals();
   const files = [];
   for (const path of paths) {
     const category = classify(path, config);
@@ -126,8 +127,7 @@ export function measureSession(state, config) {
     files.push({ path, category, delta });
   }
   files.sort((a, b) => b.delta - a.delta || a.path.localeCompare(b.path));
-  const added = files.filter((f) => f.delta > 0).reduce((s, f) => s + f.delta, 0);
-  const removed = -files.filter((f) => f.delta < 0).reduce((s, f) => s + f.delta, 0);
+  const { added, removed } = sumChanges(files);
   return { net: added - removed, added, removed, byCategory, files };
 }
 

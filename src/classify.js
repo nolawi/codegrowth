@@ -129,3 +129,7 @@ export function countLines(buf) {
   }
   return rawLines(buf);
 }
+
+export function zeroTotals() {
+  return Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
+}
