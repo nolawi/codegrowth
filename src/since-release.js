@@ -7,7 +7,6 @@ import { tagsOnHead, parseSemver, compareSemver } from './git.js';
 import { diffCommits, resolveCommit } from './diff.js';
 import { fmtSigned, fmtPct, pctChange } from './format.js';
 
-export const COMPARE_TO = ['previous', 'last-release'];
 
 // The newest release tag reachable from `rev` (semver order when tags look
 // like versions, otherwise commit time): { name, commit } or null.

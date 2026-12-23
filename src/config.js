@@ -1,3 +1,4 @@
+import { CATEGORIES } from './classify.js';
 import { readFileSync, existsSync, realpathSync, lstatSync, readlinkSync } from 'node:fs';
 import { join, dirname, basename, resolve, relative, sep, isAbsolute, posix, win32 } from 'node:path';
 
@@ -36,6 +37,10 @@ export function assertInsideRepoReal(root, targetPath, label) {
     }
   }
 }
+
+export const BY_VALUES = ['auto', 'ago', 'day', 'tag', 'week', 'month', 'commit'];
+export const CHART_VALUES = ['line', 'area'];
+export const COMPARE_VALUES = ['previous', 'last-release'];
 
 export const CONFIG_FILE = '.codegrowth.json';
 export const HISTORY_WINDOWS = Object.freeze({
@@ -193,15 +198,15 @@ function validate(c) {
     }
   }
   if (!Number.isInteger(c.points) || c.points < 2 || c.points > 52) problems.push('"points" must be an integer from 2 to 52');
-  if (!['auto', 'ago', 'day', 'tag', 'week', 'month', 'commit'].includes(c.by)) problems.push('"by" must be one of auto, ago, day, tag, week, month, commit');
-  if (typeof c.window !== 'string' || !Object.hasOwn(HISTORY_WINDOWS, c.window)) problems.push('"window" must be one of 1w, 1mo, 3mo, 6mo, 1y, all');
-  if (!['previous', 'last-release'].includes(c.compareTo)) problems.push('"compareTo" must be "previous" or "last-release"');
+  if (!BY_VALUES.includes(c.by)) problems.push('"by" must be one of ' + BY_VALUES.join(', '));
+  if (typeof c.window !== 'string' || !Object.hasOwn(HISTORY_WINDOWS, c.window)) problems.push('"window" must be one of ' + Object.keys(HISTORY_WINDOWS).join(', '));
+  if (!COMPARE_VALUES.includes(c.compareTo)) problems.push('"compareTo" must be ' + COMPARE_VALUES.map((v) => JSON.stringify(v)).join(' or '));
   if (typeof c.gitattributes !== 'boolean') problems.push('"gitattributes" must be true or false');
   if (!Array.isArray(c.ignore)) problems.push('"ignore" must be an array of globs');
   else if (c.ignore.some((entry) => typeof entry !== 'string')) problems.push('"ignore" entries must be strings');
   if (typeof c.maxFileBytes !== 'number' || !Number.isFinite(c.maxFileBytes) || c.maxFileBytes <= 0) problems.push('"maxFileBytes" must be a positive number');
   for (const [k, v] of Object.entries(c.categories || {})) {
-    if (!['source', 'tests', 'docs', 'config'].includes(k)) problems.push(`unknown category "${k}" (use source, tests, docs, config)`);
+    if (!CATEGORIES.includes(k)) problems.push(`unknown category "${k}" (use ${CATEGORIES.join(', ')})`);
     else if (!Array.isArray(v)) problems.push(`"categories.${k}" must be an array of globs`);
     else if (v.some((entry) => typeof entry !== 'string')) problems.push(`"categories.${k}" entries must be strings`);
   }
@@ -214,7 +219,7 @@ function validate(c) {
   if (!insideRepo(c.readme?.file)) problems.push('"readme.file" must be a relative path inside the repository');
   if (!insideRepo(c.readme?.svgDir)) problems.push('"readme.svgDir" must be a relative path inside the repository');
   if (typeof c.readme?.sparkline !== 'boolean') problems.push('"readme.sparkline" must be true or false');
-  if (!['line', 'area'].includes(c.readme?.chart)) problems.push('"readme.chart" must be "line" or "area"');
+  if (!CHART_VALUES.includes(c.readme?.chart)) problems.push('"readme.chart" must be ' + CHART_VALUES.map((v) => JSON.stringify(v)).join(' or '));
   if (!Number.isInteger(c.readme?.rows) || c.readme.rows < 1) problems.push('"readme.rows" must be a whole number of 1 or more');
   if (typeof c.readme?.alerts !== 'boolean') problems.push('"readme.alerts" must be true or false');
   if (typeof c.readme?.offer !== 'boolean') problems.push('"readme.offer" must be true or false');

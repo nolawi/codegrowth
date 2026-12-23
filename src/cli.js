@@ -1,9 +1,10 @@
+import { CATEGORIES } from './classify.js';
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { startSession, loadSession, saveSession, endSession, measureSession, sessionSummary, sessionLimit, sessionWarningsOff, trackingOff } from './session.js';
 import { isGitRepo, hasCommits, isShallow } from './git.js';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, starterConfig, CONFIG_FILE, HISTORY_WINDOWS, insideRepo } from './config.js';
+import { loadConfig, starterConfig, CONFIG_FILE, HISTORY_WINDOWS, BY_VALUES, CHART_VALUES, insideRepo } from './config.js';
 import { snapshot } from './snapshot.js';
 import { writeReadme, readmeStatus } from './readme.js';
 import { computeAlerts, formatAlerts } from './alerts.js';
@@ -137,9 +138,9 @@ export function takeSnapshot(argv, io, extra = {}) {
   const cwd = opts.cwd || io.cwd;
   const config = loadConfig(cwd, opts.config);
   if (opts.since !== undefined && !Object.hasOwn(HISTORY_WINDOWS, opts.since)) {
-    throw new Error('--since must be one of 1w, 1mo, 3mo, 6mo, 1y, all');
+    throw new Error('--since must be one of ' + Object.keys(HISTORY_WINDOWS).join(', '));
   }
-  if (opts.by && !['auto', 'ago', 'day', 'tag', 'week', 'month', 'commit'].includes(opts.by)) throw new Error('--by must be auto, ago, day, tag, week, month or commit');
+  if (opts.by && !BY_VALUES.includes(opts.by)) throw new Error('--by must be ' + BY_VALUES.slice(0, -1).join(', ') + ' or ' + BY_VALUES.at(-1));
   if (opts.points !== undefined && (!Number.isInteger(opts.points) || opts.points < 2 || opts.points > 52)) {
     throw new Error('--points must be a whole number from 2 to 52');
   }
@@ -176,14 +177,14 @@ export function snapshotTable(snap) {
   const summary = `${spark}${fmtNum(last.totals.total)} lines in ${last.files} files${since} (by ${snap.by})`;
   const depDelta = snap.points.length > 1 ? last.deps - snap.points.at(-2).deps : 0;
   const depNote = depDelta ? '\nDependencies: ' + (depDelta > 0 ? '+' : '') + fmtNum(depDelta) + ' since ' + snap.points.at(-2).label : '';
-  return `${textTable(['point', 'source', 'tests', 'docs', 'config', 'total', 'deps'], rows)}\n\n${summary}` + depNote;
+  return `${textTable(['point', ...CATEGORIES, 'total', 'deps'], rows)}\n\n${summary}` + depNote;
   const prior = snap.points.at(-2)?.languages || {};
   const languages = Object.entries(last.languages || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const mix = languages.map(([ext, lines]) => `${ext}: ${fmtNum(lines)} (${lines - (prior[ext] || 0) >= 0 ? '+' : ''}${fmtNum(lines - (prior[ext] || 0))})`);
   for (const [ext, lines] of Object.entries(prior)) {
     if (!(ext in (last.languages || {}))) mix.push(`${ext}: 0 (-${fmtNum(lines)})`);
   }
-  return `${textTable(['point', 'source', 'tests', 'docs', 'config', 'total', 'deps'], rows)}\n\n${summary}`
+  return `${textTable(['point', ...CATEGORIES, 'total', 'deps'], rows)}\n\n${summary}`
     + (mix.length ? `\nSource by extension${snap.points.length > 1 ? ' (change since previous point)' : ''}: ${mix.join(', ')}` : '');
 }
 
@@ -316,7 +317,7 @@ const commands = {
     if (argv.includes('--decline')) return declineReadme(argv, io);
     const { snap, config, opts, cwd } = takeSnapshot(argv, io, { file: 'string', svg: 'boolean', chart: 'string', check: 'boolean' });
     if (opts.file !== undefined && !insideRepo(opts.file)) throw new Error('--file must be a relative path inside the repository');
-    if (opts.chart !== undefined && !['line', 'area'].includes(opts.chart)) throw new Error('--chart must be line or area');
+    if (opts.chart !== undefined && !CHART_VALUES.includes(opts.chart)) throw new Error('--chart must be ' + CHART_VALUES.join(' or '));
     const root = repoRoot(cwd);
     warnShallow(snap, io);
     const notes = config.readme.alerts ? computeAlerts(snap, config.alerts).slice(0, 1).map((a) => `⚠️ ${a.message}`) : [];
@@ -386,7 +387,7 @@ const commands = {
     if (opts.json) out(io, JSON.stringify({ ...d, threshold: opts.threshold ?? null, over, ...(release ? { sinceRelease } : {}) }, null, 2));
     else if (opts.markdown) out(io, diffMarkdown(d, { threshold: opts.threshold, sinceRelease }));
     else {
-      const rows = ['source', 'tests', 'docs', 'config', 'total'].map((c) => [c, fmtNum(d.before[c]), fmtNum(d.after[c]), (d.delta[c] > 0 ? '+' : '') + fmtNum(d.delta[c])]);
+      const rows = [...CATEGORIES, 'total'].map((c) => [c, fmtNum(d.before[c]), fmtNum(d.after[c]), (d.delta[c] > 0 ? '+' : '') + fmtNum(d.delta[c])]);
       out(io, `${textTable(['', 'before', 'after', 'change'], rows)}\n\n+${fmtNum(d.added)} / -${fmtNum(d.removed)} lines in ${d.files.length} files`);
     }
     return opts.fail && over ? 1 : 0;
