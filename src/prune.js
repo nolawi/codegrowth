@@ -1,3 +1,4 @@
+import { fileGrowth } from './alerts.js';
 // "Tree shake" suggestions: places where the codebase could likely shrink.
 // Suggests only; nothing here deletes or edits files.
 //
@@ -517,12 +518,9 @@ export function pruneReport(root, config, { snapshot: snap, limit = 10 } = {}) {
     const first = snap.points[0].fileLines;
     const last = snap.points[snap.points.length - 1].fileLines;
     if (first && last) {
-      const grown = [];
-      for (const [path, { lines, category }] of last) {
-        const before = first.get(path)?.lines ?? 0;
-        if (lines - before > 0) grown.push({ path, category, delta: lines - before, isNew: !first.has(path) });
-      }
-      grown.sort((a, b) => b.delta - a.delta || a.path.localeCompare(b.path));
+      const grown = fileGrowth(snap, snap.points[0])
+        .filter((f) => f.delta > 0)
+        .map(({ path, category, delta, isNew }) => ({ path, category, delta, isNew }));
       report.biggestAdditions = grown.slice(0, limit);
       report.since = snap.points[0].label;
     }
