@@ -2,6 +2,12 @@ import { execFileSync, spawnSync } from 'node:child_process';
 
 const MAX_BUFFER = 1024 * 1024 * 1024;
 
+// Git commands whose failure is expected return buffers and never throw.
+export function tryGit(args, cwd) {
+  const r = spawnSync('git', args, { cwd, maxBuffer: MAX_BUFFER, windowsHide: true });
+  return { ok: r.status === 0, stdout: r.stdout || Buffer.alloc(0), stderr: r.stderr || Buffer.alloc(0) };
+}
+
 export function git(args, cwd) {
   try {
     return execFileSync('git', args, {
@@ -18,23 +24,21 @@ export function git(args, cwd) {
 }
 
 export function isGitRepo(cwd) {
-  const r = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd, encoding: 'utf8', windowsHide: true });
-  return r.status === 0 && r.stdout.trim() === 'true';
+  const r = tryGit(['rev-parse', '--is-inside-work-tree'], cwd);
+  return r.ok && r.stdout.toString('utf8').trim() === 'true';
 }
 
 export function repoRoot(cwd) {
   return git(['rev-parse', '--show-toplevel'], cwd).trim();
 }
 
-// True when the clone has cut-off history (git clone --depth, CI checkouts).
 export function isShallow(cwd) {
-  const r = spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd, encoding: 'utf8', windowsHide: true });
-  return r.status === 0 && r.stdout.trim() === 'true';
+  const r = tryGit(['rev-parse', '--is-shallow-repository'], cwd);
+  return r.ok && r.stdout.toString('utf8').trim() === 'true';
 }
 
 export function hasCommits(cwd) {
-  const r = spawnSync('git', ['rev-parse', '--verify', '-q', 'HEAD'], { cwd, windowsHide: true });
-  return r.status === 0;
+  return tryGit(['rev-parse', '--verify', '-q', 'HEAD'], cwd).ok;
 }
 
 // First-parent history of HEAD, newest first: [{ commit, time }] with time in seconds.

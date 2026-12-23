@@ -6,32 +6,26 @@
 // clean), so pre-existing local edits are not blamed on the session.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, readdirSync, rmSync, realpathSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import { join, resolve, sep } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { classify, countLines, CATEGORIES } from './classify.js';
-import { lsTree, readBlobs } from './git.js';
+import { lsTree, readBlobs, tryGit } from './git.js';
 import { fmtNum, fmtSigned } from './format.js';
 
-function gitOut(args, cwd) {
-  const r = spawnSync('git', args, { cwd, maxBuffer: 1 << 30, windowsHide: true });
-  if (r.status !== 0) return null;
-  return r.stdout.toString('utf8');
-}
-
 function headCommit(root) {
-  const out = gitOut(['rev-parse', '--verify', '-q', 'HEAD'], root);
-  return out ? out.trim() : null;
+  const r = tryGit(['rev-parse', '--verify', '-q', 'HEAD'], root);
+  return r.ok ? r.stdout.toString('utf8').trim() : null;
 }
 
-function splitZ(out) {
+function splitZ(result) {
+  const out = result.ok ? result.stdout.toString('utf8') : null;
   return out ? out.split('\0').filter(Boolean) : [];
 }
 
 // Files that differ from `base` in the working tree, plus untracked files.
 export function changedFiles(root, base) {
-  const tracked = base ? splitZ(gitOut(['diff', '--name-only', '-z', '--no-renames', base], root)) : splitZ(gitOut(['ls-files', '-z'], root));
-  const untracked = splitZ(gitOut(['ls-files', '--others', '--exclude-standard', '-z'], root));
+  const tracked = base ? splitZ(tryGit(['diff', '--name-only', '-z', '--no-renames', base], root)) : splitZ(tryGit(['ls-files', '-z'], root));
+  const untracked = splitZ(tryGit(['ls-files', '--others', '--exclude-standard', '-z'], root));
   return [...new Set([...tracked, ...untracked])];
 }
 
@@ -48,8 +42,8 @@ function linesOnDisk(root, path, maxBytes) {
 
 function linesAtCommit(root, commit, path) {
   if (!commit) return 0;
-  const r = spawnSync('git', ['cat-file', 'blob', `${commit}:${path}`], { cwd: root, maxBuffer: 1 << 30, windowsHide: true });
-  if (r.status !== 0) return 0;
+  const r = tryGit(['cat-file', 'blob', `${commit}:${path}`], root);
+  if (!r.ok) return 0;
   return countLines(r.stdout);
 }
 
