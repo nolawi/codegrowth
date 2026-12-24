@@ -54,6 +54,7 @@ release:
           - "package.json"
           - "docs/RELEASING.md"
           - "scripts/release-notes.js"
+          - "scripts/bump-version.js"
           - "scripts/check-pack.js"
           - ".github/workflows/release.yml"
           - ".github/workflows/npm-publish.yml"

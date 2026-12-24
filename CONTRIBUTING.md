@@ -97,8 +97,7 @@ By contributing, you agree that your contributions are licensed under the MIT Li
 
 Follow the full checklist in [docs/RELEASING.md](docs/RELEASING.md). In short:
 
-1. Move the `## [Unreleased]` entries into a new `## [x.y.z] - YYYY-MM-DD` section in `CHANGELOG.md`.
-2. Set the same version in `package.json`, `.claude-plugin/plugin.json` and `directory-plugin/.claude-plugin/plugin.json`, and merge that to `main`.
+1. Run `npm run bump -- x.y.z`. It sets the version in `package.json` and `.claude-plugin/plugin.json`, updates the Action pin in `docs/usage.md`, moves the `## [Unreleased]` entries into a new `## [x.y.z] - YYYY-MM-DD` section in `CHANGELOG.md`, and rebuilds `docs/index.html`. `directory-plugin/` is frozen, so it is only bumped with `npm run bump -- x.y.z --directory` and the owner's OK. Merge that to `main`.
 3. Run **Release** from the Actions tab on `main`, which releases and publishes to npm in one run (it tags the commit as `v` + the package.json version), or tag and push yourself: `git tag vx.y.z && git push origin vx.y.z`.
 
 The Release workflow runs the tests, checks that the tag matches both manifests and has a changelog section, publishes the GitHub release and the npm package, and moves the `stable` tag. Running it again is safe: it skips an npm version that already exists.

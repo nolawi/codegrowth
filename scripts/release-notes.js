@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Prints the CHANGELOG.md section for a version, for the release workflow.
-// Fails if the version is missing from CHANGELOG.md, package.json or plugin.json.
+// Fails if the version is missing from CHANGELOG.md, package.json, either
+// plugin.json, docs/index.html or the docs/usage.md Action pin.
 //
 //   node scripts/release-notes.js v0.1.0
 
@@ -20,12 +21,39 @@ export function releaseNotes(changelog, version) {
 }
 
 export function checkVersions(version, root = ROOT) {
-  const read = (p) => JSON.parse(readFileSync(join(root, p), 'utf8')).version;
   const problems = [];
-  for (const p of ['package.json', '.claude-plugin/plugin.json', 'directory-plugin/.claude-plugin/plugin.json']) {
-    if (p.startsWith('directory-plugin/') && !existsSync(join(root, p))) continue;
-    const v = read(p);
-    if (v !== version) problems.push(`${p} has version ${v}, tag is ${version}`);
+  const manifests = ['package.json', '.claude-plugin/plugin.json', 'directory-plugin/.claude-plugin/plugin.json'];
+  // marketplace.json has no version field today; check it if one is added.
+  const marketplace = '.claude-plugin/marketplace.json';
+  if (existsSync(join(root, marketplace))
+    && /"version"\s*:/.test(readFileSync(join(root, marketplace), 'utf8'))) manifests.push(marketplace);
+  for (const p of manifests) {
+    if (!existsSync(join(root, p))) continue;
+    const text = readFileSync(join(root, p), 'utf8');
+    for (const [, v] of text.matchAll(/"version"\s*:\s*"([^"]*)"/g)) {
+      if (v !== version) problems.push(`${p} has version ${v}, tag is ${version}`);
+      if (p !== marketplace) break; // only the top-level version in a manifest
+    }
+  }
+  const index = 'docs/index.html';
+  if (existsSync(join(root, index))) {
+    const html = readFileSync(join(root, index), 'utf8');
+    const found = [
+      ...html.matchAll(/"softwareVersion":\s*"([^"]*)"/g),
+      ...html.matchAll(/codegrowth (\d+\.\d+\.\d+) · MIT license/g),
+    ];
+    if (!found.length) problems.push(`${index} has no softwareVersion or footer version (run npm run demo)`);
+    for (const [, v] of found) {
+      if (v !== version) problems.push(`${index} has version ${v}, tag is ${version} (run npm run demo)`);
+    }
+  }
+  const usage = 'docs/usage.md';
+  if (existsSync(join(root, usage))) {
+    const pins = [...readFileSync(join(root, usage), 'utf8').matchAll(/nolawi\/codegrowth@v(\d+\.\d+\.\d+)/g)];
+    if (!pins.length) problems.push(`${usage} has no nolawi/codegrowth@vx.y.z pin`);
+    for (const [, v] of pins) {
+      if (v !== version) problems.push(`${usage} pins nolawi/codegrowth@v${v}, tag is ${version}`);
+    }
   }
   return problems;
 }
