@@ -80,3 +80,30 @@ jobs:
           node-version: 22
       # Warns (doesn't fail) when shipped files change without a CHANGELOG.md line.
       - run: node scripts/check-changelog.js "origin/${{ github.base_ref }}"
+
+    coverage:
+      name: coverage
+      runs-on: ubuntu-latest
+      steps:
+        - uses: actions/checkout@v7
+          with:
+            fetch-depth: 0
+        - uses: actions/setup-node@v7
+          with:
+            node-version: 22
+        # Fails under the coverage floor in the `coverage` npm script
+        # (line 90%, branch 80%); raise it over time.
+        - name: Run tests with coverage
+          run: |
+            set -o pipefail
+            npm run coverage 2>&1 | tee coverage.txt
+        - name: Publish coverage table to the job summary
+          if: always()
+          run: |
+            {
+              echo '## Test coverage'
+              echo
+              echo '```'
+              sed -n '/start of coverage report/,/end of coverage report/p' coverage.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"

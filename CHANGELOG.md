@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Report test coverage in CI with a floor (line 90%, branch 80%) via `npm run coverage` (#37).
+
 - Show net growth per week or 30-day month with `snapshot --rate` (#73).
 
 - List the folders and files with the most net growth (#75).
