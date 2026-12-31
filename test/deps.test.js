@@ -141,6 +141,13 @@ test('counts Cargo.toml dependencies, dev, build and target sections', () => {
   assert.equal(countDeps('crates/core/Cargo.toml', cargo), 4);
 });
 
+test('counts Cargo dependency subtables without counting their settings', () => {
+  assert.equal(countDeps('Cargo.toml', '[dependencies]\nrand = "0.8"\n\n[dependencies.serde]\nversion = "1"\nfeatures = ["derive"]\n'), 2);
+  assert.equal(countDeps('Cargo.toml', '[dev-dependencies.foo]\nversion = "1"\n[build-dependencies.bar]\nversion = "2"\n'), 2);
+  assert.equal(countDeps('Cargo.toml', "[target.'cfg(unix)'.dependencies.libc]\nversion = '0.2'\n"), 1);
+  assert.equal(countDeps('Cargo.toml', '[workspace.dependencies]\nfoo = "1"\nbar = "2"\n[workspace.dependencies.baz]\nversion = "3"\n'), 0);
+});
+
 test('counts Gemfile gem declarations', () => {
   const gemfile = [
     'source "https://rubygems.org"',

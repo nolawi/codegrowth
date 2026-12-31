@@ -68,22 +68,28 @@ function countCargo(text) {
     new RegExp(section + String.raw`\s*\.\s*(?:[\w-]+|"[^"]+"|'[^']+')\s*\]$`));
 }
 
-function countTomlSections(text, header, entryHeader) {
-  let n = 0;
+export function tomlSectionKeys(text, header) {
+  const keys = [];
   let inSection = false;
   for (const raw of text.split(/\r?\n/)) {
     const l = raw.replace(/#.*/, '').trim();
-    if (l.startsWith('[')) {
-      inSection = header.test(l);
-      if (entryHeader?.test(l)) n++;
+    if (l.startsWith('[')) inSection = header.test(l);
+    else if (inSection) {
+      const m = /^([A-Za-z0-9_.-]+)\s*=/.exec(l);
+      if (m) keys.push(m[1]);
     }
-    else if (inSection && /^[A-Za-z0-9_.-]+\s*=/.test(l)) n++;
   }
   return keys;
 }
 
-function countTomlSections(text, header) {
-  return tomlSectionKeys(text, header).length;
+function countTomlSections(text, header, entryHeader) {
+  let n = tomlSectionKeys(text, header).length;
+  if (entryHeader) {
+    for (const raw of text.split(/\r?\n/)) {
+      if (entryHeader.test(raw.replace(/#.*/, '').trim())) n++;
+    }
+  }
+  return n;
 }
 
 function countPyproject(text) {
