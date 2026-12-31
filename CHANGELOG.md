@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- The PR comment names the dependencies a pull request adds and removes, not just the count change; `codegrowth diff` shows the same in text and as `depsAdded`/`depsRemoved` in `--json` (#210).
 - `npm run bump -- x.y.z` sets the version in package.json, the plugin manifest and the docs/usage.md Action pin, renames the CHANGELOG Unreleased section and rebuilds docs/index.html; `directory-plugin/` is only bumped with `--directory`. The Release check now also verifies docs/index.html and the usage pin (#245).
 
 - Guard every directory-policy refusal from docs/RELEASING.md step 6 in tests: no README at any depth in `directory-plugin/`, no `homepage`/`privacyPolicyUrl`/`author.url` in its plugin.json, and no skill or agent instructing Claude to run another tool or package (#248).

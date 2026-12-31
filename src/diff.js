@@ -2,7 +2,7 @@
 import { lsTree, readBlobs, git } from './git.js';
 import { dirKey } from './snapshot.js';
 import { classify, countLines, CATEGORIES } from './classify.js';
-import { isManifest, countDeps } from './deps.js';
+import { isManifest, listDeps, manifestEcosystem } from './deps.js';
 import { fmtNum, fmtSigned, fmtPct, pctChange } from './format.js';
 import { attributeFor, treeAttributes } from './gitattributes.js';
 
@@ -40,14 +40,25 @@ export function diffCommits(root, config, baseRev, headRev = 'HEAD') {
   const total = (side) => {
     const t = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
     let deps = 0;
-    for (const [path, f] of side.files) {
+    // Dependency names keyed by ecosystem, so a dependency moved from one
+    // manifest to another in the same ecosystem is neither added nor removed.
+    const depNames = new Map();
+    for (const path of [...side.files.keys()].sort()) {
+      const f = side.files.get(path);
       const n = cache.get(f.sha);
       if (n === null || n === undefined) continue;
       t[f.category] += n;
-      if (texts.has(f.sha)) deps += countDeps(path, texts.get(f.sha));
+      if (texts.has(f.sha)) {
+        const names = listDeps(path, texts.get(f.sha));
+        deps += names.length;
+        const ecosystem = manifestEcosystem(path);
+        for (const name of names) {
+          if (!depNames.has(`${ecosystem}:${name}`)) depNames.set(`${ecosystem}:${name}`, { ecosystem, name });
+        }
+      }
     }
     t.total = CATEGORIES.reduce((s, c) => s + t[c], 0);
-    return { totals: t, deps };
+    return { totals: t, deps, depNames };
   };
 
   const files = [];
@@ -67,7 +78,13 @@ export function diffCommits(root, config, baseRev, headRev = 'HEAD') {
   const delta = Object.fromEntries([...CATEGORIES, 'total'].map((c) => [c, B.totals[c] - A.totals[c]]));
   const added = files.filter((f) => f.delta > 0).reduce((s, f) => s + f.delta, 0);
   const removed = -files.filter((f) => f.delta < 0).reduce((s, f) => s + f.delta, 0);
-  return { base, head, before: A.totals, after: B.totals, delta, added, removed, depsBefore: A.deps, depsAfter: B.deps, files };
+  // Prefix names with their ecosystem only when the repo has several, so a
+  // plain npm repo reads 'zod', not 'npm:zod'.
+  const ecosystems = new Set([...A.depNames.values(), ...B.depNames.values()].map((d) => d.ecosystem));
+  const display = ({ ecosystem, name }) => (ecosystems.size > 1 ? `${ecosystem}:${name}` : name);
+  const depsAdded = [...B.depNames].filter(([key]) => !A.depNames.has(key)).map(([, d]) => display(d));
+  const depsRemoved = [...A.depNames].filter(([key]) => !B.depNames.has(key)).map(([, d]) => display(d));
+  return { base, head, before: A.totals, after: B.totals, delta, added, removed, depsBefore: A.deps, depsAfter: B.deps, depsAdded, depsRemoved, files };
 }
 
 export const PR_MARKER = '<!-- codegrowth:pr -->';
@@ -92,8 +109,28 @@ export function diffMarkdown(d, { threshold = 0, top = 5, sinceRelease = null } 
   if (sinceRelease && !sinceRelease.atHead) {
     lines.push('', `Since ${sinceRelease.tag}, with this PR: ${fmtNum(sinceRelease.before)} → ${fmtNum(sinceRelease.after)} lines (${fmtSigned(sinceRelease.delta)}, ${fmtPct(sinceRelease.pct)}).`);
   }
+  const depLine = dependencySummary(d, { markdown: true });
+  if (depLine) lines.push('', depLine);
   const dDeps = d.depsAfter - d.depsBefore;
   if (dDeps) lines.push(...(growingDirs.length ? [] : ['']), `Dependencies: ${d.depsBefore} → ${d.depsAfter} (${fmtSigned(dDeps)}).`);
   if (over) lines.push('', 'Before merging, check for duplicated helpers, dead code and unused dependencies (`npx codegrowth prune`, or `/codegrowth:prune` in Claude Code).');
   return lines.join('\n');
+}
+
+// 'Dependencies: 41 → 47. Added: `zod`, `date-fns`. Removed: `moment`.'
+// At most 8 names per list, then 'and N more', so the comment stays short.
+// Empty when no dependency was added or removed.
+export function dependencySummary(d, { markdown = false } = {}) {
+  const added = d.depsAdded || [];
+  const removed = d.depsRemoved || [];
+  if (!added.length && !removed.length) return '';
+  const fmt = (name) => (markdown ? `\`${name}\`` : name);
+  const list = (names) => {
+    const shown = names.slice(0, 8).map(fmt).join(', ');
+    return names.length > 8 ? `${shown} and ${names.length - 8} more` : shown;
+  };
+  let line = `Dependencies: ${d.depsBefore} → ${d.depsAfter}.`;
+  if (added.length) line += ` Added: ${list(added)}.`;
+  if (removed.length) line += ` Removed: ${list(removed)}.`;
+  return line;
 }

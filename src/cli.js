@@ -9,7 +9,7 @@ import { snapshot } from './snapshot.js';
 import { writeReadme, readmeStatus } from './readme.js';
 import { computeAlerts, formatAlerts } from './alerts.js';
 import { pruneReport } from './prune.js';
-import { diffCommits, diffMarkdown } from './diff.js';
+import { diffCommits, diffMarkdown, dependencySummary } from './diff.js';
 import { repoRoot } from './git.js';
 import { relative } from 'node:path';
 import { aiReport, aiHeadline, formatAi, recordSession } from './ai.js';
@@ -400,7 +400,8 @@ const commands = {
     else if (opts.markdown) out(io, diffMarkdown(d, { threshold: opts.threshold, sinceRelease }));
     else {
       const rows = ['source', 'tests', 'docs', 'config', 'total'].map((c) => [c, fmtNum(d.before[c]), fmtNum(d.after[c]), (d.delta[c] > 0 ? '+' : '') + fmtNum(d.delta[c])]);
-      out(io, `${textTable(['', 'before', 'after', 'change'], rows)}\n\n+${fmtNum(d.added)} / -${fmtNum(d.removed)} lines in ${d.files.length} files`);
+      const depLine = dependencySummary(d);
+      out(io, `${textTable(['', 'before', 'after', 'change'], rows)}\n\n+${fmtNum(d.added)} / -${fmtNum(d.removed)} lines in ${d.files.length} files${depLine ? `\n${depLine}` : ''}`);
     }
     return opts.fail && over ? 1 : 0;
   },

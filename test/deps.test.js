@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countDeps, isManifest } from '../src/deps.js';
+import { countDeps, isManifest, listDeps } from '../src/deps.js';
 
 test('isManifest matches supported manifest paths and rejects non-manifests', () => {
   for (const path of [
@@ -314,4 +314,32 @@ dev = ["coverage[toml]; python_version >= '3.10'", "pytest"]
 [tool.example]
 keywords = ["not", "dependencies"]`;
   assert.equal(countDeps('pyproject.toml', groups.replaceAll('\n', '\r\n')), 4);
+});
+
+test('listDeps returns names for every manifest type', () => {
+  assert.deepEqual(listDeps('package.json', JSON.stringify({
+    dependencies: { zod: '1', react: '1' },
+    devDependencies: { zod: '1', eslint: '1' },
+    optionalDependencies: { fsevents: '1' },
+    peerDependencies: { vue: '1' },
+  })), ['zod', 'react', 'eslint', 'fsevents'], 'deduped within the manifest');
+  assert.deepEqual(listDeps('requirements.txt', 'flask==3\nuvicorn[standard]>=0.30\n-r base.txt\n'), ['flask', 'uvicorn']);
+  assert.deepEqual(listDeps('pyproject.toml', '[project]\ndependencies = ["httpx>=0.27", "rich"]\n[project.optional-dependencies]\ndev = ["pytest"]\n'),
+    ['httpx', 'rich', 'pytest']);
+  assert.deepEqual(listDeps('pyproject.toml', '[tool.poetry.dependencies]\npython = "^3.11"\nflask = "^3"\n'), ['flask']);
+  assert.deepEqual(listDeps('Pipfile', '[packages]\nhttpx = "*"\n[dev-packages]\npytest = "*"\n'), ['httpx', 'pytest']);
+  assert.deepEqual(listDeps('go.mod', 'module x\nrequire (\n\tgithub.com/pkg/errors v0.9.1\n\tgolang.org/x/sys v0.20.0 // indirect\n)\nrequire github.com/stretchr/testify v1.9.0\n'),
+    ['github.com/pkg/errors', 'github.com/stretchr/testify']);
+  assert.deepEqual(listDeps('Cargo.toml', '[dependencies]\nserde = "1"\n[dev-dependencies]\nproptest = "1"\n'), ['serde', 'proptest']);
+  assert.deepEqual(listDeps('Gemfile', 'gem "rails", "~> 7.2"\ngem \'pg\'\n# gem "commented"\n'), ['rails', 'pg']);
+  assert.deepEqual(listDeps('composer.json', JSON.stringify({ require: { php: '^8.2', 'ext-json': '*', 'psr/log': '^3.0' }, 'require-dev': { 'phpunit/phpunit': '^11.0' } })),
+    ['psr/log', 'phpunit/phpunit']);
+  assert.deepEqual(listDeps('pubspec.yaml', 'dependencies:\n  http: ^1.0.0\ndev_dependencies:\n  test: ^1.0.0\n'), ['http', 'test']);
+  assert.deepEqual(listDeps('App.csproj', '<PackageReference Include="Newtonsoft.Json" Version="13.0.3" />'), ['Newtonsoft.Json']);
+  assert.deepEqual(listDeps('pom.xml', '<dependencies><dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId></dependency></dependencies>'),
+    ['org.slf4j:slf4j-api']);
+  assert.deepEqual(listDeps('build.gradle', "dependencies { implementation 'example:core:1' }"), ['example:core']);
+  assert.deepEqual(listDeps('build.gradle.kts', 'dependencies {\n  testImplementation(libs.test)\n}'), ['libs.test']);
+  assert.deepEqual(listDeps('package.json', '{ broken'), []);
+  assert.deepEqual(listDeps('src/index.js', 'import x from "y";'), []);
 });
