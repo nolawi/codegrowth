@@ -7,19 +7,19 @@ function median(xs) {
 }
 
 // Per-file line changes between the last two points, biggest growth first.
-export function fileGrowth(snap) {
+export function fileGrowth(snap, from = snap.points.at(-2)) {
   const pts = snap.points;
   if (pts.length < 2) return [];
-  const a = pts[pts.length - 2].fileLines;
+  const a = from?.fileLines;
   const b = pts[pts.length - 1].fileLines;
   if (!a || !b) return [];
   const out = [];
   for (const [path, { lines, category }] of b) {
     const before = a.get(path)?.lines ?? 0;
-    if (lines !== before) out.push({ path, category, before, after: lines, delta: lines - before });
+    if (lines !== before) out.push({ path, category, before, after: lines, delta: lines - before, isNew: !a.has(path) });
   }
   for (const [path, { lines, category }] of a) {
-    if (!b.has(path)) out.push({ path, category, before: lines, after: 0, delta: -lines });
+    if (!b.has(path)) out.push({ path, category, before: lines, after: 0, delta: -lines, isNew: false });
   }
   return out.sort((x, y) => y.delta - x.delta || x.path.localeCompare(y.path));
 }

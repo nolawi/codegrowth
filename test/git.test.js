@@ -1,3 +1,7 @@
+import { tryGit } from '../src/git.js';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSemver, compareSemver } from '../src/git.js';
@@ -29,4 +33,14 @@ test('compareSemver orders versions numerically and places releases after prerel
 
   assert.equal(compareSemver(parseSemver('v1.2.3'), parseSemver('1.2.3')), 0);
   assert.equal(compareSemver(parseSemver('1.0.0-alpha.1'), parseSemver('v1.0.0-alpha.1')), 0);
+});
+
+test('tryGit returns buffers for success and failure outside a repository', () => {
+  const ok = tryGit(['--version'], process.cwd());
+  assert.equal(ok.ok, true);
+  assert.ok(Buffer.isBuffer(ok.stdout));
+  assert.equal(tryGit(['not-a-real-git-command'], process.cwd()).ok, false);
+  const dir = mkdtempSync(join(tmpdir(), 'codegrowth-not-git-'));
+  try { assert.equal(tryGit(['rev-parse', '--is-inside-work-tree'], dir).ok, false); }
+  finally { rmSync(dir, { recursive: true, force: true }); }
 });

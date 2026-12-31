@@ -1,3 +1,4 @@
+import { fileGrowth } from './alerts.js';
 // "Tree shake" suggestions: places where the codebase could likely shrink.
 // Suggests only; nothing here deletes or edits files.
 //
@@ -15,13 +16,14 @@ import { readFileSync, existsSync, statSync, lstatSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { tryGit } from './git.js';
 import { classify, countLines, isCodeFile } from './classify.js';
 import { attributeFor, isAttributesFile, parseAttributes, rulesByDir } from './gitattributes.js';
 import { tomlSectionKeys } from './deps.js';
 
 function lsFiles(root) {
-  const r = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, maxBuffer: 1 << 30, windowsHide: true });
-  if (r.status !== 0) throw new Error(`git ls-files failed: ${String(r.stderr).trim()}`);
+  const r = tryGit(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], root);
+  if (!r.ok) throw new Error(`git ls-files failed: ${String(r.stderr).trim()}`);
   return [...new Set(r.stdout.toString('utf8').split('\0').filter(Boolean))];
 }
 
@@ -204,8 +206,8 @@ export function goImports(text, { stripped = false } = {}) {
 // Does any file in the checkout, including ones codegrowth skips (generated
 // code such as wire_gen.go or *.pb.go), mention the import path as a string?
 function goPathAnywhere(root, importPath) {
-  const r = spawnSync('git', ['grep', '-q', '--untracked', '-F', '-e', `"${importPath}"`, '-e', `\`${importPath}\``, '--', '*.go'], { cwd: root, stdio: 'ignore', windowsHide: true });
-  return r.status === 0;
+  const r = tryGit(['grep', '-q', '--untracked', '-F', '-e', `"${importPath}"`, '-e', `\`${importPath}\``, '--', '*.go'], root);
+  return r.ok;
 }
 
 // Go source files in internal/ packages that nothing in the repo imports. A
@@ -351,8 +353,8 @@ function pyReqName(line) {
 // skips (build scripts, generated code)? Used to double-check npm candidates.
 function importedAnywhere(root, name) {
   const pats = [`'${name}'`, `"${name}"`, `'${name}/`, `"${name}/`, `\`${name}\``];
-  const r = spawnSync('git', ['grep', '-q', '-F', ...pats.flatMap((p) => ['-e', p]), '--', '.', ':!*package.json', ':!*package-lock.json', ':!*npm-shrinkwrap.json', ':!*.lock', ':!*pnpm-lock.yaml'], { cwd: root, stdio: 'ignore' });
-  return r.status === 0;
+  const r = tryGit(['grep', '-q', '-F', ...pats.flatMap((p) => ['-e', p]), '--', '.', ':!*package.json', ':!*package-lock.json', ':!*npm-shrinkwrap.json', ':!*.lock', ':!*pnpm-lock.yaml'], root);
+  return r.ok;
 }
 
 export function unusedDependencies(files, root = null) {
@@ -459,7 +461,7 @@ export function unusedDependencies(files, root = null) {
 function onPath(cmd, root) {
   if (existsSync(join(root, 'node_modules', '.bin', cmd)) || existsSync(join(root, 'node_modules', '.bin', `${cmd}.cmd`))) return 'local';
   const r = spawnSync(process.platform === 'win32' ? 'where' : 'which', [cmd], { windowsHide: true });
-  return r.status === 0 ? 'path' : null;
+  return r.ok ? 'path' : null;
 }
 
 export function suggestTools(root, files) {
@@ -517,12 +519,9 @@ export function pruneReport(root, config, { snapshot: snap, limit = 10 } = {}) {
     const first = snap.points[0].fileLines;
     const last = snap.points[snap.points.length - 1].fileLines;
     if (first && last) {
-      const grown = [];
-      for (const [path, { lines, category }] of last) {
-        const before = first.get(path)?.lines ?? 0;
-        if (lines - before > 0) grown.push({ path, category, delta: lines - before, isNew: !first.has(path) });
-      }
-      grown.sort((a, b) => b.delta - a.delta || a.path.localeCompare(b.path));
+      const grown = fileGrowth(snap, snap.points[0])
+        .filter((f) => f.delta > 0)
+        .map(({ path, category, delta, isNew }) => ({ path, category, delta, isNew }));
       report.biggestAdditions = grown.slice(0, limit);
       report.since = snap.points[0].label;
     }

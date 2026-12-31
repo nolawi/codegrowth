@@ -2,8 +2,7 @@
 // that care about size per version see "+1.2k lines since v1.4.0" in `check`,
 // the README headline and the PR comment instead of the change since the
 // previous point.
-import { spawnSync } from 'node:child_process';
-import { tagsOnHead, parseSemver, compareSemver } from './git.js';
+import { tryGit, tagsOnHead, parseSemver, compareSemver } from './git.js';
 import { diffCommits, resolveCommit } from './diff.js';
 import { fmtSigned, fmtPct, pctChange } from './format.js';
 
@@ -23,8 +22,8 @@ export function lastRelease(root, rev = 'HEAD') {
 }
 
 function isAncestor(root, a, b) {
-  const r = spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: root, windowsHide: true });
-  return r.status === 0;
+  const r = tryGit(['merge-base', '--is-ancestor', a, b], root);
+  return r.ok;
 }
 
 // { tag, before, after, delta, pct } for the counted files, or null without tags.
