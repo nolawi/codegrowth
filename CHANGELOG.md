@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- The PR comment names the dependencies a pull request adds and removes, not just the count change; `codegrowth diff` shows the same in text and as `depsAdded`/`depsRemoved` in `--json` (#210).
+
 - Guard every directory-policy refusal from docs/RELEASING.md step 6 in tests: no README at any depth in `directory-plugin/`, no `homepage`/`privacyPolicyUrl`/`author.url` in its plugin.json, and no skill or agent instructing Claude to run another tool or package (#248).
 - Document settings and their overrides in one reference (#91).
 - Show dependency history and changes separately (#76).

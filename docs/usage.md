@@ -180,6 +180,8 @@ jobs:
 | `changed` | `readme` mode: `true` when the block or the charts changed |
 | `lines` | `pr` mode: the net lines the PR adds |
 
+In `pr` mode the comment also names the dependencies the pull request adds and removes (for example `Dependencies: 41 → 47. Added: \`zod\`, \`date-fns\`. Removed: \`moment\`.`), reading the manifests on both sides; `codegrowth diff` shows the same line in its text output and as `depsAdded`/`depsRemoved` in `--json`.
+
 `fetch-depth: 0` matters, because a shallow checkout has no history to measure. To pin a version, use `nolawi/codegrowth@v0.4.0` instead of `@main`.
 
 ## The README block
