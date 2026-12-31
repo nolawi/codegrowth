@@ -1,5 +1,6 @@
 // Line growth between two commits, for PR comments and CI gates.
 import { lsTree, readBlobs, git } from './git.js';
+import { dirKey } from './snapshot.js';
 import { classify, countLines, CATEGORIES } from './classify.js';
 import { isManifest, countDeps } from './deps.js';
 import { fmtNum, fmtSigned, fmtPct, pctChange } from './format.js';
@@ -80,15 +81,19 @@ export function diffMarkdown(d, { threshold = 0, top = 5, sinceRelease = null } 
   const row = (label, t) => `| ${label} | ${CATEGORIES.map((c) => fmtNum(t[c])).join(' | ')} | ${fmtNum(t.total)} |`;
   lines.push(row('Before', d.before), row('After', d.after));
   lines.push(`| Change | ${CATEGORIES.map((c) => fmtSigned(d.delta[c])).join(' | ')} | ${fmtSigned(d.delta.total)} |`);
+  const dirs = new Map();
+  for (const f of d.files) dirs.set(dirKey(f.path), (dirs.get(dirKey(f.path)) || 0) + f.delta);
+  const growingDirs = [...dirs].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, top);
+  if (growingDirs.length) lines.push('', 'Biggest growing folders: ' + growingDirs.map(([p, n]) => p + ' ' + fmtSigned(n)).join(', '));
   const grown = d.files.filter((f) => f.delta > 0).slice(0, top);
   if (grown.length) {
-    lines.push('', 'Biggest additions: ' + grown.map((f) => `\`${f.path}\` ${fmtSigned(f.delta)}${f.isNew ? ' (new)' : ''}`).join(', '));
+    lines.push(...(growingDirs.length ? [] : ['']), 'Biggest additions: ' + grown.map((f) => `\`${f.path}\` ${fmtSigned(f.delta)}${f.isNew ? ' (new)' : ''}`).join(', '));
   }
   if (sinceRelease && !sinceRelease.atHead) {
     lines.push('', `Since ${sinceRelease.tag}, with this PR: ${fmtNum(sinceRelease.before)} → ${fmtNum(sinceRelease.after)} lines (${fmtSigned(sinceRelease.delta)}, ${fmtPct(sinceRelease.pct)}).`);
   }
   const dDeps = d.depsAfter - d.depsBefore;
-  if (dDeps) lines.push('', `Dependencies: ${d.depsBefore} → ${d.depsAfter} (${fmtSigned(dDeps)}).`);
+  if (dDeps) lines.push(...(growingDirs.length ? [] : ['']), `Dependencies: ${d.depsBefore} → ${d.depsAfter} (${fmtSigned(dDeps)}).`);
   if (over) lines.push('', 'Before merging, check for duplicated helpers, dead code and unused dependencies (`npx codegrowth prune`, or `/codegrowth:prune` in Claude Code).');
   return lines.join('\n');
 }

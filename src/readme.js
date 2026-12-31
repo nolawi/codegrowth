@@ -30,13 +30,18 @@ export function summaryLine(snap, sinceRelease = null) {
 
 // Renders the block that goes between the markers. Kept under ~15 lines:
 // summary, optional notes, optional sparkline, and a table of the last rows.
-export function renderBlock(snap, { rows = 5, sparkline = null, notes = [], sinceRelease = null } = {}) {
+export function renderBlock(snap, { rows = 5, sparkline = null, notes = [], sinceRelease = null, leaders = false } = {}) {
   const pts = snap.points;
   const shown = pts.slice(-rows);
   const offset = pts.length - shown.length;
   const label = snap.by === 'tag' ? 'Release' : ['ago', 'day', 'commit'].includes(snap.by) ? 'When' : 'Date';
   const lines = [START, summaryLine(snap, sinceRelease)];
   for (const n of notes) lines.push(`> ${n}`);
+  if (leaders && snap.leaders) {
+    for (const key of ['folders', 'files']) {
+      if (snap.leaders[key]?.length) lines.push('> Growing ' + key + ': ' + snap.leaders[key].map((v) => v.path + ' (+' + fmtNum(v.delta) + ')').join(', '));
+    }
+  }
   if (sparkline) {
     lines.push('');
     // Markdown images with GitHub's #gh-*-mode-only fragments, not raw HTML,
@@ -144,7 +149,7 @@ export function writeReadme(root, snap, config, { file, svg, chart, check = fals
   }
 
   const before = existsSync(mdPath) ? readFileSync(mdPath, 'utf8') : '';
-  const after = upsertBlock(before, renderBlock(snap, { rows: rc.rows, sparkline, notes, sinceRelease }));
+  const after = upsertBlock(before, renderBlock(snap, { rows: rc.rows, sparkline, notes, sinceRelease, leaders: rc.leaders }));
   if (after !== before) changed.push(mdPath);
   for (const f of Object.values(svgFiles)) {
     const old = existsSync(f.abs) ? readFileSync(f.abs, 'utf8') : null;

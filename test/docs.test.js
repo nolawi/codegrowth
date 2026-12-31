@@ -3,17 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { main } from '../src/cli.js';
+import { run } from './helpers.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = ['README.md', 'docs/usage.md', 'docs/cli.md', ...readdirSync(join(root, 'docs/examples')).map((f) => `docs/examples/${f}`)];
-
-async function helpText() {
-  let text = '';
-  const sink = { write: (s) => { text += s; return true; } };
-  await main(['help'], { stdout: sink, stderr: sink, cwd: root });
-  return text;
-}
 
 // Every `codegrowth <command> [--flag ...]` the docs show, from code blocks and inline code.
 function commandsIn(md) {
@@ -28,7 +21,7 @@ function commandsIn(md) {
 }
 
 test('every command and flag in the docs exists in --help', async () => {
-  const help = await helpText();
+  const help = (await run(['help'], root)).stdout;
   const commands = new Set([...help.matchAll(/^ {2}([a-z]+)\b/gm)].map((m) => m[1]));
   const flags = new Set([...help.matchAll(/(?<![\w-])(--?[a-zA-Z][-a-zA-Z]*)/g)].map((m) => m[1]));
   let checked = 0;
@@ -43,7 +36,7 @@ test('every command and flag in the docs exists in --help', async () => {
 });
 
 test('the CLI reference includes all commands and options from help', async () => {
-  const help = await helpText();
+  const help = (await run(['help'], root)).stdout;
   const reference = readFileSync(join(root, 'docs/cli.md'), 'utf8');
   const flags = /(?<![\w-])(--?[a-zA-Z][-a-zA-Z]*)/g;
   const commandNames = [...help.matchAll(/^ {2}([a-z]+)\b/gm)].map((match) => match[1]);

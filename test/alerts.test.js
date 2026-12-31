@@ -136,3 +136,13 @@ test('the chart marks unusual points in both styles', () => {
   }
   assert.doesNotMatch(growthChartSvg(points, 'light'), /stroke-dasharray/);
 });
+
+test('file growth can compare the first point, including added and deleted files', async () => {
+  const { fileGrowth } = await import('../src/alerts.js');
+  const first = { fileLines: new Map([['old.js', { lines: 4, category: 'source' }]]) };
+  const last = { fileLines: new Map([['new.js', { lines: 6, category: 'source' }]]) };
+  const result = fileGrowth({ points: [first, { fileLines: new Map() }, last] }, first);
+  assert.equal(result[0].isNew, true);
+  assert.equal(result[1].delta, -4);
+  assert.equal(result[1].isNew, false);
+});
