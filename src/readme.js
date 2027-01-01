@@ -3,7 +3,7 @@ import { join, dirname, relative } from 'node:path';
 import { fmtNum, fmtPct, pctChange, sparkText, fmtSigned } from './format.js';
 import { growthChartSvg } from './sparkline.js';
 import { sinceReleaseText } from './since-release.js';
-import { unusualPoints } from './alerts.js';
+import { computeAlerts, unusualPoints } from './alerts.js';
 import { HISTORY_WINDOWS, assertInsideRepoReal } from './config.js';
 
 export const START = '<!-- codegrowth:start -->';
@@ -127,8 +127,25 @@ export function readmeStatus(root, config, file) {
   return { file: rel.split('\\').join('/'), exists, block, offer: config.readme.offer };
 }
 
-export function writeReadme(root, snap, config, { file, svg, chart, check = false, notes = [], sinceRelease = null } = {}) {
+// Relative labels are useful in the terminal, but age between README checks.
+// Keep release names and the date boundaries of week/month buckets as they are.
+function withReadmeDates(snap) {
+  if (!['ago', 'day', 'commit'].includes(snap.by)) return snap;
+  const days = Map.groupBy(snap.points, (p) => p.date);
+  const points = snap.points.map((p) => {
+    const label = days.get(p.date).length > 1
+      ? new Date(p.time * 1000).toISOString().slice(0, 19).replace('T', ' ')
+      : p.date;
+    // Alerts also use the non-enumerable per-file counts on the original points.
+    return { ...p, fileLines: p.fileLines, label };
+  });
+  return { ...snap, points };
+}
+
+export function writeReadme(root, snapshot, config, { file, svg, chart, check = false, notes, sinceRelease = null } = {}) {
+  const snap = withReadmeDates(snapshot);
   const rc = config.readme;
+  notes ??= rc.alerts ? computeAlerts(snap, config.alerts).slice(0, 1).map((a) => `⚠️ ${a.message}`) : [];
   const mdRel = file || findReadme(root, rc.file);
   assertInsideRepoReal(root, mdRel, file ? '--file' : '"readme.file"');
   const mdPath = join(root, mdRel);

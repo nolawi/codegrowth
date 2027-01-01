@@ -332,9 +332,8 @@ const commands = {
     if (opts.chart !== undefined && !['line', 'area'].includes(opts.chart)) throw new Error('--chart must be line or area');
     const root = repoRoot(cwd);
     warnShallow(snap, io);
-    const notes = config.readme.alerts ? computeAlerts(snap, config.alerts).slice(0, 1).map((a) => `⚠️ ${a.message}`) : [];
     const sinceRelease = config.compareTo === 'last-release' ? growthSinceRelease(root, config) : null;
-    const res = writeReadme(root, snap, config, { file: opts.file, svg: opts.svg, chart: opts.chart, check: opts.check, notes, sinceRelease });
+    const res = writeReadme(root, snap, config, { file: opts.file, svg: opts.svg, chart: opts.chart, check: opts.check, sinceRelease });
     const names = res.changed.map((f) => relative(root, f).split('\\').join('/'));
     if (opts.check) {
       if (names.length) { out(io, `out of date: ${names.join(', ')} (run: codegrowth readme)`); return 1; }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FixtureRepo, lines, T0, DAY } from './fixture.js';
-import { renderBlock, upsertBlock, START, END } from '../src/readme.js';
+import { renderBlock, upsertBlock, writeReadme, START, END } from '../src/readme.js';
+import { DEFAULT_CONFIG } from '../src/config.js';
 import { sparklineSvg, growthChartSvg } from '../src/sparkline.js';
 import { countLines } from '../src/classify.js';
 import { run } from './helpers.js';
@@ -119,6 +120,57 @@ test('readme --chart area and readme.chart write the stacked chart', async () =>
     writeFileSync(join(r.dir, '.codegrowth.json'), JSON.stringify({ readme: { chart: 'area' } }));
     assert.equal((await run(['readme', '--by', 'week', '--check'], r.dir)).code, 0);
     await assert.rejects(run(['readme', '--chart', 'pie'], r.dir), /--chart must be line or area/);
+  } finally { r.cleanup(); }
+});
+
+test('readme --check ignores aging labels but still catches changed counts', async (t) => {
+  const r = new FixtureRepo();
+  try {
+    let now = T0 + DAY;
+    t.mock.method(Date, 'now', () => now * 1000);
+    r.commit(T0, { 'README.md': '# Demo\n', 'src/a.js': lines(100) });
+    r.commit(now, { 'src/a.js': lines(500) });
+    const args = ['readme', '--by', 'ago'];
+    assert.equal((await run(args, r.dir)).code, 0);
+
+    now += DAY;
+    const check = await run([...args, '--check'], r.dir);
+    assert.equal(check.code, 0, check.stdout);
+    const md = readFileSync(join(r.dir, 'README.md'), 'utf8');
+    assert.match(md, /Code grew .*since 2026-01-05/);
+    assert.match(md, /\| 2026-01-06 \|/);
+    for (const theme of ['light', 'dark']) {
+      const svg = readFileSync(join(r.dir, '.codegrowth', `growth-${theme}.svg`), 'utf8');
+      assert.match(svg, /2026-01-05/);
+      assert.doesNotMatch(svg, /days? ago/);
+    }
+    assert.match((await run(['snapshot', '--by', 'ago'], r.dir)).stdout, /2 days ago/);
+
+    r.commit(now, { 'src/a.js': lines(600) });
+    assert.equal((await run([...args, '--check'], r.dir)).code, 1);
+  } finally { r.cleanup(); }
+});
+
+test('README dates distinguish commits on the same day without changing snapshot or tag labels', () => {
+  const r = new FixtureRepo();
+  try {
+    const snap = fakeSnap(2, 'commit');
+    for (const [i, p] of snap.points.entries()) {
+      p.time = T0 + i * 3600;
+      p.date = '2026-01-05';
+      p.label = i ? 'now' : '1 hour ago';
+    }
+    const { file } = writeReadme(r.dir, snap, DEFAULT_CONFIG, { svg: false });
+    const md = readFileSync(file, 'utf8');
+    assert.match(md, /2026-01-05 12:00/);
+    assert.match(md, /2026-01-05 13:00/);
+    assert.deepEqual(snap.points.map((p) => p.label), ['1 hour ago', 'now']);
+
+    snap.by = 'tag';
+    snap.points[0].label = 'v1.0.0';
+    snap.points[1].label = 'HEAD';
+    writeReadme(r.dir, snap, DEFAULT_CONFIG, { svg: false });
+    assert.match(readFileSync(file, 'utf8'), /\| v1\.0\.0 \|/);
   } finally { r.cleanup(); }
 });
 
