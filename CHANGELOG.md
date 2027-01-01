@@ -30,6 +30,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - The directory plugin's skills ask the user before they run the `codegrowth` command at all (#240).
 - The directory plugin's snapshot skill no longer saves a setting when the user turns down the README chart and no longer points to the GitHub Action. Both directory skills say that they only use a `codegrowth` command already on the machine, add nothing, and that the commands stay local (#240).
 
+### Fixed
+
+- Count Cargo dependencies declared as individual tables, without counting workspace version pins (#215).
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
