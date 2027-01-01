@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fmtNum, fmtPct, pctChange, sparkText, fmtSigned } from './format.js';
-import { growthChartSvg } from './sparkline.js';
+import { growthChartSvg, chartHeadline } from './sparkline.js';
 import { sinceReleaseText } from './since-release.js';
 import { unusualPoints } from './alerts.js';
 import { HISTORY_WINDOWS, assertInsideRepoReal } from './config.js';
@@ -30,19 +30,30 @@ export function summaryLine(snap, sinceRelease = null) {
 
 // Renders the block that goes between the markers. Kept under ~15 lines:
 // summary, optional notes, optional sparkline, and a table of the last rows.
-export function renderBlock(snap, { rows = 5, sparkline = null, notes = [], sinceRelease = null } = {}) {
+export function renderBlock(snap, { rows = 5, sparkline = null, notes = [], sinceRelease = null, leaders = false } = {}) {
   const pts = snap.points;
   const shown = pts.slice(-rows);
   const offset = pts.length - shown.length;
   const label = snap.by === 'tag' ? 'Release' : ['ago', 'day', 'commit'].includes(snap.by) ? 'When' : 'Date';
   const lines = [START, summaryLine(snap, sinceRelease)];
   for (const n of notes) lines.push(`> ${n}`);
+  if (leaders && snap.leaders) {
+    for (const key of ['folders', 'files']) {
+      if (snap.leaders[key]?.length) lines.push('> Growing ' + key + ': ' + snap.leaders[key].map((v) => v.path + ' (+' + fmtNum(v.delta) + ')').join(', '));
+    }
+  }
   if (sparkline) {
     lines.push('');
     // Markdown images with GitHub's #gh-*-mode-only fragments, not raw HTML,
     // so the block renders anywhere Markdown does and plugin reviewers see no HTML.
-    const alt = 'Code size over time by category';
+    // Alt text carries the headline, not just "chart"; brackets in a point
+    // label would break the Markdown image, so they are dropped from the alt.
+    const alt = chartHeadline(pts, sinceRelease ? { label: sinceRelease.tag, pct: sinceRelease.pct } : null)
+      .replace(/[[\]]/g, '');
     lines.push(`![${alt}](${sparkline.light}#gh-light-mode-only)![${alt}](${sparkline.dark}#gh-dark-mode-only)`);
+    // The table below is the chart's text alternative; say so where the
+    // chart is, instead of leaving screen-reader users to guess.
+    lines.push('', 'Chart data is in the table below.');
   }
   if (pts.length > 1 && pts.some((p) => p.deps !== pts[0].deps)) {
     const delta = pts.at(-1).deps - pts.at(-2).deps;
@@ -144,7 +155,7 @@ export function writeReadme(root, snap, config, { file, svg, chart, check = fals
   }
 
   const before = existsSync(mdPath) ? readFileSync(mdPath, 'utf8') : '';
-  const after = upsertBlock(before, renderBlock(snap, { rows: rc.rows, sparkline, notes, sinceRelease }));
+  const after = upsertBlock(before, renderBlock(snap, { rows: rc.rows, sparkline, notes, sinceRelease, leaders: rc.leaders }));
   if (after !== before) changed.push(mdPath);
   for (const f of Object.values(svgFiles)) {
     const old = existsSync(f.abs) ? readFileSync(f.abs, 'utf8') : null;

@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="240" viewBox="0 0 720 240" role="img" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
-<title>Code size over time. 09-13: 134 lines; 09-20: 207 lines; 09-27: 297 lines; 10-04: 398 lines; 10-11: 510 lines; 10-18: 633 lines; 10-25: 767 lines; 11-01: 1268 lines; 11-08: 2032 lines; 11-13: 1528 lines</title>
+<title>Code size over time</title>
+<desc>Code size grew 1040% since 09-13 to 1.5k lines, mostly source.</desc>
 <rect x="44" y="8" width="12" height="3" rx="1.5" fill="#338ced"/>
 <text x="61" y="13" font-size="12" fill="#9198a1">Source</text>
 <rect x="121" y="8" width="12" height="3" rx="1.5" fill="#e76624"/>
