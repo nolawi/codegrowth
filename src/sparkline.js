@@ -8,7 +8,10 @@ import { fmtNum, fmtPct, pctChange } from './format.js';
 export const THEMES = {
   // `surface` is the page behind the chart (GitHub's light and dark canvas): the
   // stacked area chart draws the gaps between its bands in it.
-  light: { band: ['#f47230', '#00b894'], bandOpacity: 0.1, series: ['#257de0', '#f47230', '#00b894'], text: '#1f2328', muted: '#59636e', grid: '#d8dee4', axis: '#afb8c1', surface: '#ffffff', areaOpacity: 0.85 },
+  // Light orange/green are stepped darker than the dark theme's so every
+  // series line clears 3:1 against the white canvas (WCAG non-text contrast);
+  // text and muted clear 4.5:1 in both themes. test/readme.test.js guards this.
+  light: { band: ['#e05e1a', '#00997a'], bandOpacity: 0.1, series: ['#257de0', '#e05e1a', '#00997a'], text: '#1f2328', muted: '#59636e', grid: '#d8dee4', axis: '#afb8c1', surface: '#ffffff', areaOpacity: 0.85 },
   dark: { band: ['#e76624', '#00a888'], bandOpacity: 0.16, series: ['#338ced', '#e76624', '#00a888'], text: '#f0f6fc', muted: '#9198a1', grid: '#30363d', axis: '#484f58', surface: '#0d1117', areaOpacity: 0.85 },
 };
 
@@ -46,6 +49,25 @@ function spread(ys, gap, lo, hi) {
 
 export const CHART_KINDS = ['line', 'area'];
 
+// One-sentence headline for screen readers: the SVG <desc> and the README
+// image alt text. "Mostly X" names the largest category at the latest point.
+// since: { label, pct } overrides the change since the first point, matching
+// the headline drawn on the chart.
+export function chartHeadline(points, since = null) {
+  const first = points[0];
+  const last = points[points.length - 1];
+  const largest = SERIES.reduce((best, s) => (s.pick(last.totals) > best.pick(last.totals) ? s : best), SERIES[0]);
+  const mostly = last.totals.total > 0 ? `, mostly ${largest.label.toLowerCase()}` : '';
+  const pct = since ? since.pct : points.length > 1 ? pctChange(first.totals.total, last.totals.total) : null;
+  const from = since ? since.label : shortLabel(first.label);
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) {
+    return `Code size is ${fmtNum(last.totals.total)} lines${mostly}.`;
+  }
+  if (Math.round(pct * 10) === 0) return `Code size is unchanged since ${from} at ${fmtNum(last.totals.total)} lines${mostly}.`;
+  const verb = pct > 0 ? 'grew' : 'shrank';
+  return `Code size ${verb} ${fmtPct(Math.abs(pct)).replace(/^\+/, '')} since ${from} to ${fmtNum(last.totals.total)} lines${mostly}.`;
+}
+
 // Smallest band height, in px at the latest point, that gets a label inside
 // the stacked area chart's right margin.
 const MIN_LABEL_BAND = 14;
@@ -73,7 +95,10 @@ export function growthChartSvg(points, theme = 'light', { width = 720, height = 
   const last = points[n - 1];
   const totals = points.map((p) => p.totals.total);
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" ${FONT}>`);
-  out.push(`<title>Code size over time. ${esc(points.map((p) => `${shortLabel(p.label)}: ${p.totals.total} lines`).join('; '))}</title>`);
+  // Short title plus a headline desc, instead of every point read out as one
+  // run-on sentence; the README table under the chart holds the numbers.
+  out.push('<title>Code size over time</title>');
+  out.push(`<desc>${esc(chartHeadline(points, since))}</desc>`);
 
   // The area chart labels each band at its right end instead of a legend,
   // when every band with lines in it is tall enough to hold its label.

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fmtNum, fmtPct, pctChange, sparkText, fmtSigned } from './format.js';
-import { growthChartSvg } from './sparkline.js';
+import { growthChartSvg, chartHeadline } from './sparkline.js';
 import { sinceReleaseText } from './since-release.js';
 import { unusualPoints } from './alerts.js';
 import { HISTORY_WINDOWS, assertInsideRepoReal } from './config.js';
@@ -46,8 +46,14 @@ export function renderBlock(snap, { rows = 5, sparkline = null, notes = [], sinc
     lines.push('');
     // Markdown images with GitHub's #gh-*-mode-only fragments, not raw HTML,
     // so the block renders anywhere Markdown does and plugin reviewers see no HTML.
-    const alt = 'Code size over time by category';
+    // Alt text carries the headline, not just "chart"; brackets in a point
+    // label would break the Markdown image, so they are dropped from the alt.
+    const alt = chartHeadline(pts, sinceRelease ? { label: sinceRelease.tag, pct: sinceRelease.pct } : null)
+      .replace(/[[\]]/g, '');
     lines.push(`![${alt}](${sparkline.light}#gh-light-mode-only)![${alt}](${sparkline.dark}#gh-dark-mode-only)`);
+    // The table below is the chart's text alternative; say so where the
+    // chart is, instead of leaving screen-reader users to guess.
+    lines.push('', 'Chart data is in the table below.');
   }
   if (pts.length > 1 && pts.some((p) => p.deps !== pts[0].deps)) {
     const delta = pts.at(-1).deps - pts.at(-2).deps;

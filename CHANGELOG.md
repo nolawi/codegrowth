@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Chart accessibility: the growth chart SVG has a short title and a headline `<desc>`, the README image alt text carries that headline, the block points to the table below as the chart's text alternative, and the light-theme series colors are stepped darker so every line clears 3:1 contrast (text clears 4.5:1 in both themes) (#60).
 - `prune` finds Rust files nothing loads: `.rs` files under a crate's `src/` that no `mod name;` in the repo declares. Crate roots, `src/bin/` binaries, tests, benches and examples are never flagged, and a repo using `#[path = "..."]` or `include!()` is skipped entirely (#34).
 
 - Show net growth per week or 30-day month with `snapshot --rate` (#73).

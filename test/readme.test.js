@@ -4,7 +4,7 @@ import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FixtureRepo, lines, T0, DAY } from './fixture.js';
 import { renderBlock, upsertBlock, START, END } from '../src/readme.js';
-import { sparklineSvg, growthChartSvg } from '../src/sparkline.js';
+import { sparklineSvg, growthChartSvg, chartHeadline, THEMES } from '../src/sparkline.js';
 import { countLines } from '../src/classify.js';
 import { run } from './helpers.js';
 
@@ -71,6 +71,46 @@ test('growth chart svg is deterministic, themed and labelled', () => {
   assert.match(light, /^<svg[^>]+width="720" height="220"/);
 });
 
+test('chart has a short title, a headline desc, and headline alt text (#60)', () => {
+  const pts = [
+    { label: 'Jan', totals: { source: 100, tests: 50, docs: 10, config: 5, total: 165 } },
+    { label: 'Mar', totals: { source: 400, tests: 300, docs: 12, config: 6, total: 718 } },
+  ];
+  const svg = growthChartSvg(pts, 'light');
+  assert.match(svg, /<title>Code size over time<\/title>/);
+  assert.match(svg, /<desc>Code size grew 335% since Jan to 718 lines, mostly source\.<\/desc>/);
+  assert.doesNotMatch(svg, /Jan: 165 lines/, 'points are not read out in the title');
+  assert.equal(chartHeadline([pts[1]]), 'Code size is 718 lines, mostly source.');
+  assert.equal(
+    chartHeadline([pts[1], pts[0]]),
+    'Code size shrank 77% since Mar to 165 lines, mostly source.',
+  );
+  assert.equal(
+    chartHeadline(pts, { label: 'v1.0.0', pct: 12 }),
+    'Code size grew 12% since v1.0.0 to 718 lines, mostly source.',
+  );
+  const block = renderBlock({ by: 'week', points: pts }, { sparkline: { light: 'a.svg', dark: 'b.svg' } });
+  assert.match(block, /!\[Code size grew 335% since Jan to 718 lines, mostly source\.\]\(a\.svg#gh-light-mode-only\)/);
+  assert.match(block, /Chart data is in the table below\.\n\n\| Date \|/);
+});
+
+test('chart text and lines meet WCAG contrast in both themes (#60)', () => {
+  const lum = (hex) => {
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  for (const [name, t] of Object.entries(THEMES)) {
+    assert.ok(ratio(t.text, t.surface) >= 4.5, `${name} text`);
+    assert.ok(ratio(t.muted, t.surface) >= 4.5, `${name} muted text`);
+    for (const c of t.series) assert.ok(ratio(c, t.surface) >= 3, `${name} series ${c}`);
+  }
+});
+
 test('area chart stacks the categories so the top edge is the total', () => {
   const pts = [
     { label: '1 month ago', totals: { source: 1000, tests: 500, docs: 300, config: 100, total: 1900 } },
@@ -80,7 +120,7 @@ test('area chart stacks the categories so the top edge is the total', () => {
   assert.equal(svg, growthChartSvg(pts, 'light', { kind: 'area' }));
   assert.doesNotMatch(svg, /NaN|undefined/);
   const polys = [...svg.matchAll(/<polygon points="([^"]+)" fill="(#[0-9a-f]+)"/g)];
-  assert.deepEqual(polys.map((m) => m[2]), ['#257de0', '#f47230', '#00b894'], 'one band per category, bottom up');
+  assert.deepEqual(polys.map((m) => m[2]), ['#257de0', '#e05e1a', '#00997a'], 'one band per category, bottom up');
   // The top band's upper edge sits where the total is: 3400 on a 0-4000 axis.
   const yOf = (v) => 34 + (1 - v / 4000) * (220 - 34 - 28);
   const topEdge = polys[2][1].split(' ')[1].split(',').map(Number);
