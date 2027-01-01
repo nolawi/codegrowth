@@ -34,7 +34,7 @@ jobs:
         run: |
           case "$TAG" in v[0-9]*) ;; *) echo "::error::$TAG is not a vX.Y.Z tag."; exit 1 ;; esac
       # Always build the tagged commit, whichever ref the caller ran on.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ env.TAG }}
       - uses: actions/setup-node@v7
