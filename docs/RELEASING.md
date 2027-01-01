@@ -30,16 +30,10 @@ GitHub's "Update branch" and merge-main commits have dropped imports, a README s
 
 ## 3. Version everywhere
 
-The same `x.y.z` in all of these ([#245](https://github.com/nolawi/codegrowth/issues/245)):
+- [ ] Run `npm run bump -- x.y.z`. One command sets the same `x.y.z` in `package.json` and `.claude-plugin/plugin.json`, updates the pinned Action version in `docs/usage.md` (`nolawi/codegrowth@vx.y.z`), renames `## [Unreleased]` in `CHANGELOG.md` to `## [x.y.z] - <today>` with a new empty Unreleased above it, and rebuilds `docs/index.html` (`npm run demo`). `.claude-plugin/marketplace.json` has no version field today; if one is added, the command bumps it too. ([#245](https://github.com/nolawi/codegrowth/issues/245))
+- [ ] `directory-plugin/.claude-plugin/plugin.json` is left out on purpose (frozen until v0.4.0: the owner approves this change, see step 11). With that OK, run `npm run bump -- x.y.z --directory` instead.
 
-- [ ] `package.json`
-- [ ] `.claude-plugin/plugin.json`
-- [ ] `directory-plugin/.claude-plugin/plugin.json` (frozen until v0.4.0: the owner approves this change, see step 11)
-- [ ] `docs/usage.md`, the pinned Action version (`nolawi/codegrowth@vx.y.z`)
-- [ ] `docs/index.html`: run `npm run demo` and commit the result (a test fails when it's stale)
-- [ ] `.claude-plugin/marketplace.json` has no version field. If one is added, bump it too.
-
-`scripts/release-notes.js` checks the first three during the Release run. It also needs a `## [x.y.z]` section in `CHANGELOG.md` for the release notes, so rename `## [Unreleased]` to that.
+`scripts/release-notes.js` checks all of these during the Release run — both manifests, `directory-plugin/`, `docs/index.html` and the `docs/usage.md` pin — and needs the `## [x.y.z]` section in `CHANGELOG.md` for the release notes.
 
 ## 4. Full CI matrix
 

@@ -1,3 +1,4 @@
+import { fileGrowth } from './alerts.js';
 // "Tree shake" suggestions: places where the codebase could likely shrink.
 // Suggests only; nothing here deletes or edits files.
 //
@@ -5,7 +6,7 @@
 // tree (so uncommitted agent output is included):
 //   - duplicate files (identical content)
 //   - duplicated code blocks (normalized, line-window hashing)
-//   - files nothing seems to import (JS/TS, Python, and Go internal packages)
+//   - files nothing seems to import (JS/TS, Python, Go internal packages and Rust modules)
 //   - declared dependencies nothing seems to import (npm, Python, Go and Rust)
 //   - the biggest recent additions (from the snapshot)
 // It also lists dedicated tools (knip, depcheck, vulture, ...) that fit the
@@ -15,13 +16,14 @@ import { readFileSync, existsSync, statSync, lstatSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { tryGit } from './git.js';
 import { classify, countLines, isCodeFile } from './classify.js';
 import { attributeFor, isAttributesFile, parseAttributes, rulesByDir } from './gitattributes.js';
 import { tomlSectionKeys } from './deps.js';
 
 function lsFiles(root) {
-  const r = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, maxBuffer: 1 << 30, windowsHide: true });
-  if (r.status !== 0) throw new Error(`git ls-files failed: ${String(r.stderr).trim()}`);
+  const r = tryGit(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], root);
+  if (!r.ok) throw new Error(`git ls-files failed: ${String(r.stderr).trim()}`);
   return [...new Set(r.stdout.toString('utf8').split('\0').filter(Boolean))];
 }
 
@@ -204,8 +206,8 @@ export function goImports(text, { stripped = false } = {}) {
 // Does any file in the checkout, including ones codegrowth skips (generated
 // code such as wire_gen.go or *.pb.go), mention the import path as a string?
 function goPathAnywhere(root, importPath) {
-  const r = spawnSync('git', ['grep', '-q', '--untracked', '-F', '-e', `"${importPath}"`, '-e', `\`${importPath}\``, '--', '*.go'], { cwd: root, stdio: 'ignore', windowsHide: true });
-  return r.status === 0;
+  const r = tryGit(['grep', '-q', '--untracked', '-F', '-e', `"${importPath}"`, '-e', `\`${importPath}\``, '--', '*.go'], root);
+  return r.ok;
 }
 
 // Go source files in internal/ packages that nothing in the repo imports. A
@@ -251,6 +253,49 @@ function unreferencedGoFiles(root, files) {
     const importPath = `${mod}/${rel}`;
     if (imported.has(importPath) || goPathAnywhere(root, importPath)) continue;
     for (const f of pkg.files) out.push({ path: f.path, lines: f.lines });
+  }
+  return out;
+}
+
+// Rust module declarations that load a file: `mod foo;`, `pub mod foo;`,
+// `pub(crate) mod foo;`. Inline modules (`mod foo { ... }`) load no file.
+// Matching raw text is deliberate: a `mod foo;` inside a comment or string
+// counts as a reference, which can only hide a suggestion, never invent one.
+export function rustMods(text) {
+  const out = [];
+  for (const m of text.matchAll(/\bmod\s+(?:r#)?([A-Za-z_][A-Za-z0-9_]*)\s*;/g)) out.push(m[1]);
+  return out;
+}
+
+// Rust source files under a crate's src/ that no `mod name;` anywhere in the
+// repo declares. Conservative, like the Go check: crate roots (main.rs,
+// lib.rs, mod.rs), binaries (src/bin/), tests, benches and examples are
+// never flagged, and a repo using #[path = "..."] or include!() is skipped
+// entirely, because those load files this check cannot follow. Matching by
+// module name alone can miss a dead file whose name is declared in another
+// crate; a miss is fine, a false positive is not.
+function unreferencedRustFiles(files) {
+  const cargo = files.filter((f) => posix.basename(f.path) === 'Cargo.toml');
+  if (!cargo.length) return [];
+  // A custom [[bin]]/[lib] path in Cargo.toml loads a file with no mod.
+  const cargoText = cargo.map((f) => f.text).join('\n');
+  const declared = new Set();
+  for (const f of files) {
+    if (ext(f.path) !== 'rs') continue;
+    if (/#\[\s*path\s*=/.test(f.text) || /\binclude!\s*\(/.test(f.text)) return [];
+    for (const name of rustMods(f.text)) declared.add(name);
+  }
+  const out = [];
+  for (const f of files) {
+    if (f.category !== 'source' || ext(f.path) !== 'rs') continue;
+    const segs = f.path.split('/');
+    if (!segs.includes('src')) continue;
+    if (segs.some((seg) => ['bin', 'tests', 'benches', 'examples'].includes(seg))) continue;
+    const stem = posix.basename(f.path, '.rs');
+    if (['main', 'lib', 'mod', 'build'].includes(stem)) continue;
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(stem) || /_test$/.test(stem) || /^test_/.test(stem)) continue;
+    if (declared.has(stem) || cargoText.includes(posix.basename(f.path))) continue;
+    out.push({ path: f.path, lines: f.lines });
   }
   return out;
 }
@@ -327,6 +372,7 @@ export function unreferencedFiles(root, files) {
     out.push({ path: f.path, lines: f.lines });
   }
   out.push(...unreferencedGoFiles(root, files));
+  out.push(...unreferencedRustFiles(files));
   return out.sort((a, b) => b.lines - a.lines || a.path.localeCompare(b.path));
 }
 
@@ -351,8 +397,8 @@ function pyReqName(line) {
 // skips (build scripts, generated code)? Used to double-check npm candidates.
 function importedAnywhere(root, name) {
   const pats = [`'${name}'`, `"${name}"`, `'${name}/`, `"${name}/`, `\`${name}\``];
-  const r = spawnSync('git', ['grep', '-q', '-F', ...pats.flatMap((p) => ['-e', p]), '--', '.', ':!*package.json', ':!*package-lock.json', ':!*npm-shrinkwrap.json', ':!*.lock', ':!*pnpm-lock.yaml'], { cwd: root, stdio: 'ignore' });
-  return r.status === 0;
+  const r = tryGit(['grep', '-q', '-F', ...pats.flatMap((p) => ['-e', p]), '--', '.', ':!*package.json', ':!*package-lock.json', ':!*npm-shrinkwrap.json', ':!*.lock', ':!*pnpm-lock.yaml'], root);
+  return r.ok;
 }
 
 export function unusedDependencies(files, root = null) {
@@ -459,7 +505,7 @@ export function unusedDependencies(files, root = null) {
 function onPath(cmd, root) {
   if (existsSync(join(root, 'node_modules', '.bin', cmd)) || existsSync(join(root, 'node_modules', '.bin', `${cmd}.cmd`))) return 'local';
   const r = spawnSync(process.platform === 'win32' ? 'where' : 'which', [cmd], { windowsHide: true });
-  return r.status === 0 ? 'path' : null;
+  return r.ok ? 'path' : null;
 }
 
 export function suggestTools(root, files) {
@@ -517,12 +563,9 @@ export function pruneReport(root, config, { snapshot: snap, limit = 10 } = {}) {
     const first = snap.points[0].fileLines;
     const last = snap.points[snap.points.length - 1].fileLines;
     if (first && last) {
-      const grown = [];
-      for (const [path, { lines, category }] of last) {
-        const before = first.get(path)?.lines ?? 0;
-        if (lines - before > 0) grown.push({ path, category, delta: lines - before, isNew: !first.has(path) });
-      }
-      grown.sort((a, b) => b.delta - a.delta || a.path.localeCompare(b.path));
+      const grown = fileGrowth(snap, snap.points[0])
+        .filter((f) => f.delta > 0)
+        .map(({ path, category, delta, isNew }) => ({ path, category, delta, isNew }));
       report.biggestAdditions = grown.slice(0, limit);
       report.since = snap.points[0].label;
     }

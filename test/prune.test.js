@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FixtureRepo, lines, T0, DAY } from './fixture.js';
 import { run } from './helpers.js';
-import { duplicateBlocks, jsSpecifiers, pyImports, goImports } from '../src/prune.js';
+import { duplicateBlocks, jsSpecifiers, pyImports, goImports, rustMods } from '../src/prune.js';
 
 function code(n, tag) {
   let s = '';
@@ -127,6 +127,51 @@ test('Go: no go.mod, no Go results', async () => {
   } finally { r.cleanup(); }
 });
 
+test('Rust: src files no mod declaration loads, roots and binaries exempt', async () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, {
+      'Cargo.toml': '[package]\nname = "app"\nversion = "0.1.0"\n',
+      'src/main.rs': 'mod used;\nmod nested;\nfn main() { used::run(); }\n',
+      'src/used.rs': 'pub fn run() {}\n' + lines(3, '//'),
+      'src/nested/mod.rs': 'pub mod inner;\n',
+      'src/nested/inner.rs': lines(4, '//'),
+      'src/nested/orphan_inner.rs': lines(6, '//'),
+      'src/orphan.rs': lines(20, '//'),
+      'src/legacy.rs': lines(10, '//'),
+      'src/bin/tool.rs': 'fn main() {}\n' + lines(8, '//'),
+      'tests/integration.rs': lines(8, '//'),
+      'build.rs': 'fn main() {}\n',
+    });
+    const rep = JSON.parse((await run(['prune', '--json'], r.dir)).stdout);
+    assert.deepEqual(rep.unreferencedFiles.map((f) => f.path),
+      ['src/orphan.rs', 'src/legacy.rs', 'src/nested/orphan_inner.rs']);
+  } finally { r.cleanup(); }
+});
+
+test('Rust: #[path] or no Cargo.toml means no Rust results', async () => {
+  const r = new FixtureRepo();
+  try {
+    r.commit(T0, {
+      'Cargo.toml': '[package]\nname = "app"\nversion = "0.1.0"\n',
+      'src/main.rs': '#[path = "elsewhere.rs"]\nmod elsewhere;\nfn main() {}\n',
+      'src/orphan.rs': lines(20, '//'),
+    });
+    const rep = JSON.parse((await run(['prune', '--json'], r.dir)).stdout);
+    assert.deepEqual(rep.unreferencedFiles, []);
+  } finally { r.cleanup(); }
+
+  const bare = new FixtureRepo();
+  try {
+    bare.commit(T0, {
+      'src/main.rs': 'fn main() {}\n',
+      'src/orphan.rs': lines(20, '//'),
+    });
+    const rep = JSON.parse((await run(['prune', '--json'], bare.dir)).stdout);
+    assert.deepEqual(rep.unreferencedFiles, []);
+  } finally { bare.cleanup(); }
+});
+
 test('import parsers', () => {
   assert.deepEqual(jsSpecifiers(`import a from 'x';\nimport {b} from "./y.js";\nconst c = require('z/sub');\nexport * from './w';\nimport('./lazy');\nimport './side.css';`),
     ['x', './y.js', 'z/sub', './w', './lazy', './side.css']);
@@ -134,6 +179,8 @@ test('import parsers', () => {
     ['os', 'sys', 'a.b', 'a.b.c', 'a.b.d', '.', '.f']);
   assert.deepEqual(goImports('package x\n\nimport "fmt"\nimport str `strings`\nimport (\n\t"a/b" // "not/this"\n\tc "c/d"; _ "e"\n\t// "commented/out"\n)\n\nvar s = "import \\"nope\\""\n'),
     ['fmt', 'strings', 'a/b', 'c/d', 'e']);
+  assert.deepEqual(rustMods('mod a;\npub mod b;\npub(crate) mod c;\nmod inline {}\n#[cfg(test)] mod tests;\n'),
+    ['a', 'b', 'c', 'tests']);
 });
 
 test('duplicate blocks ignore trivial lines and report each run once', () => {

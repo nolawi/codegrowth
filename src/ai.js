@@ -9,8 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve, dirname } from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { git, firstParentLog, readBlobs } from './git.js';
+import { git, firstParentLog, readBlobs, tryGit } from './git.js';
 import { classify, countLines, CATEGORIES } from './classify.js';
 import { diffCommits } from './diff.js';
 import { fmtSigned } from './format.js';
@@ -65,11 +64,11 @@ export function recordSession(root, sessionId, state, m, now = Date.now()) {
 // changes in counted files, measured the way snapshot counts lines (generated,
 // binary and oversized files skipped): [{ commit, time, claude, added, removed }].
 export function recentCommits(root, config, since) {
-  const r = spawnSync('git', [
+  const r = tryGit([
     'log', `--since=@${since}`, '--no-merges', '--no-renames', '-z', '--raw', '--no-abbrev',
     '--format=%x01%H%x02%ct%x02%B%x03',
-  ], { cwd: root, maxBuffer: 1 << 30, windowsHide: true });
-  if (r.status !== 0) return [];
+  ], root);
+  if (!r.ok) return [];
   const commits = [];
   const want = new Set();
   for (const rec of r.stdout.toString('utf8').split('\x01').slice(1)) {

@@ -26,6 +26,7 @@ Run `codegrowth` from a Git repository. If it is not installed locally, use
 | `--by <mode>` | `snapshot`, `readme`, `check`, `prune`. Choose `auto`, `ago`, `day`, `tag`, `week`, `month`, or `commit`. | `codegrowth snapshot --by tag` |
 | `--points <n>` | The same history commands. Limit the number of history points to a whole number from 2 to 52. The default is 8. | `codegrowth snapshot --points 12` |
 | `--since <window>` | The same history commands. Override the `window` setting with `1w`, `1mo`, `3mo`, `6mo`, `1y`, or `all`. The current HEAD is always included. | `codegrowth snapshot --since 3mo` |
+| `--rate week\|month` | `snapshot` only. Show net lines normalized to a week or 30-day month. | `codegrowth snapshot --rate week` |
 | `--json` | `snapshot`, `check`, `prune`, `diff`, `ai`. Emit machine-readable output. | `codegrowth diff main --json` |
 
 ## Command options

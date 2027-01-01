@@ -20,6 +20,7 @@
   "scripts": {
     "test": "node --test",
     "demo": "node scripts/build-demo.js",
+    "bump": "node scripts/bump-version.js",
     "pack:check": "node scripts/check-pack.js",
     "prepublishOnly": "npm test && node scripts/check-pack.js"
   },
