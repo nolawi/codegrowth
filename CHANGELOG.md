@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - Remove duplicate brand images (#290).
 - Share per-file growth calculations (#292).
 
+- Share allowed option values (#288).
+
 ### Added
 
 - `prune` finds Rust files nothing loads: `.rs` files under a crate's `src/` that no `mod name;` in the repo declares. Crate roots, `src/bin/` binaries, tests, benches and examples are never flagged, and a repo using `#[path = "..."]` or `include!()` is skipped entirely (#34).
@@ -23,6 +25,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Internal: share allowed option values (#288).
 - Removed repeated settings keys and the duplicate GitHub Action workflow from the documentation (#291).
 - Internal: remove duplicate brand images (#290).
 - Internal: share a helper for Git commands that may fail (#293).

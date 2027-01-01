@@ -44,7 +44,6 @@ function spread(ys, gap, lo, hi) {
   return res;
 }
 
-export const CHART_KINDS = ['line', 'area'];
 
 // Smallest band height, in px at the latest point, that gets a label inside
 // the stacked area chart's right margin.
