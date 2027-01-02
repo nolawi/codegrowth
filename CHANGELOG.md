@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Security scanning in CI: CodeQL for JavaScript and a zizmor audit of the workflow definitions, on push, pull requests and a weekly schedule (#52).
+
 - `prune` finds Rust files nothing loads: `.rs` files under a crate's `src/` that no `mod name;` in the repo declares. Crate roots, `src/bin/` binaries, tests, benches and examples are never flagged, and a repo using `#[path = "..."]` or `include!()` is skipped entirely (#34).
 
 - Show net growth per week or 30-day month with `snapshot --rate` (#73).
