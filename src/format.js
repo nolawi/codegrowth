@@ -50,3 +50,13 @@ export function sparkText(values) {
   if (max === min) return BARS[3].repeat(values.length);
   return values.map((v) => BARS[Math.round(((v - min) / (max - min)) * (BARS.length - 1))]).join('');
 }
+
+export function sumChanges(files) {
+  let added = 0;
+  let removed = 0;
+  for (const { delta } of files) {
+    if (delta > 0) added += delta;
+    else if (delta < 0) removed -= delta;
+  }
+  return { added, removed };
+}

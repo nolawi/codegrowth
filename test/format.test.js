@@ -22,3 +22,9 @@ test('fmtNum: values that round to 1000k print as 1M', () => {
   assert.equal(fmtNum(12000), '12k');
   assert.equal(fmtNum(1500000), '1.5M');
 });
+
+test('sumChanges handles growth, shrinkage and empty input', async () => {
+  const { sumChanges } = await import('../src/format.js');
+  assert.deepEqual(sumChanges([{ delta: 5 }, { delta: -3 }]), { added: 5, removed: 3 });
+  assert.deepEqual(sumChanges([]), { added: 0, removed: 0 });
+});

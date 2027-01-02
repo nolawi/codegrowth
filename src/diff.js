@@ -1,7 +1,8 @@
+import { sumChanges } from './format.js';
 // Line growth between two commits, for PR comments and CI gates.
 import { lsTree, readBlobs, git } from './git.js';
 import { dirKey } from './snapshot.js';
-import { classify, countLines, CATEGORIES } from './classify.js';
+import { classify, countLines, CATEGORIES, zeroTotals } from './classify.js';
 import { isManifest, countDeps } from './deps.js';
 import { fmtNum, fmtSigned, fmtPct, pctChange } from './format.js';
 import { attributeFor, treeAttributes } from './gitattributes.js';
@@ -38,7 +39,7 @@ export function diffCommits(root, config, baseRev, headRev = 'HEAD') {
   });
 
   const total = (side) => {
-    const t = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
+    const t = zeroTotals();
     let deps = 0;
     for (const [path, f] of side.files) {
       const n = cache.get(f.sha);
@@ -65,8 +66,7 @@ export function diffCommits(root, config, baseRev, headRev = 'HEAD') {
   const A = total(a);
   const B = total(b);
   const delta = Object.fromEntries([...CATEGORIES, 'total'].map((c) => [c, B.totals[c] - A.totals[c]]));
-  const added = files.filter((f) => f.delta > 0).reduce((s, f) => s + f.delta, 0);
-  const removed = -files.filter((f) => f.delta < 0).reduce((s, f) => s + f.delta, 0);
+  const { added, removed } = sumChanges(files);
   return { base, head, before: A.totals, after: B.totals, delta, added, removed, depsBefore: A.deps, depsAfter: B.deps, files };
 }
 
